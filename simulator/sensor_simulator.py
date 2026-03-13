@@ -1,9 +1,14 @@
-import requests
+from datetime import datetime,UTC,timezone
+import paho.mqtt.client as mqtt
+import json
 import random
 import time
-from datetime import datetime,UTC
 
-URL = "http://127.0.0.1:8000/dashbord/api/sensor-data/"
+broker = "localhost"
+
+client = mqtt.Client()
+
+client.connect(broker,1883)
 
 while True:
 
@@ -11,12 +16,12 @@ while True:
         "sensor_id": "temp_01",
         "sensor_type": "temperature",
         "value": random.uniform(20, 25),
-        "timestamp": datetime.now(UTC).isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
-    requests.post(URL, json=data)
+    client.publish("building/sensors", json.dumps(data))
 
-    print("data sent:", data)
+    print("data sent")
 
     time.sleep(5)
 

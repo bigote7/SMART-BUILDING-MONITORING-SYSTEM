@@ -1,5 +1,5 @@
 import json
-import django
+import django 
 import os
 import paho.mqtt.client as mqtt
 
