@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Sensor Data en temps réel</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #f4f4f4;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Données des capteurs (temps réel)</h1>
+
+<table>
+    <thead>
+        <tr>
+            <th>ID Capteur</th>
+            <th>Type</th>
+            <th>Valeur</th>
+            <th>Timestamp</th>
+        </tr>
+    </thead>
+
+    <tbody id="sensor-table-body">
+    </tbody>
+</table>
+
+
+<script>
+
+function fetchData() {
+
+    fetch("http://100.111.105.136:8000/dashbord/api/sensor-json/")  // URL correcte
+    .then(response => response.json())
+
+    .then(data => {
+
+        const tableBody = document.getElementById("sensor-table-body");
+        tableBody.innerHTML = "";
+
+        data.forEach(sensor => {
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${sensor.sensor_id}</td>
+                <td>${sensor.sensor_type}</td>
+                <td>${sensor.value.toFixed(2)}</td>
+                <td>${new Date(sensor.timestamp).toLocaleString()}</td>
+            `;
+
+            tableBody.appendChild(row);
+        });
+
+    })
+
+    .catch(error => {
+        console.error("Erreur:", error);
+    });
+
+}
+
+
+setInterval(fetchData, 5000); // actualise toutes les 5s
+fetchData(); // premier chargement
+
+</script>
+
+
+</body>
+</html>
