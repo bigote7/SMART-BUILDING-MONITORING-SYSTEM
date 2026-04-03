@@ -39,7 +39,7 @@
 <table>
     <thead>
         <tr>
-            <th>ID Capteur</th>
+            <th>Code Capteur</th>
             <th>Type</th>
             <th>Valeur</th>
             <th>Timestamp</th>
@@ -50,12 +50,11 @@
     </tbody>
 </table>
 
-
 <script>
 
 function fetchData() {
 
-    fetch("http://100.111.105.136:8000/dashbord/api/sensor-json/")  // URL correcte
+    fetch("/dashbord/api/sensor-json/")  // 🔥 mieux : URL relative
     .then(response => response.json())
 
     .then(data => {
@@ -68,9 +67,9 @@ function fetchData() {
             const row = document.createElement("tr");
 
             row.innerHTML = `
-                <td>${sensor.sensor_id}</td>
+                <td>${sensor.sensor_code}</td>
                 <td>${sensor.sensor_type}</td>
-                <td>${sensor.value.toFixed(2)}</td>
+                <td>${Number(sensor.value).toFixed(2)}</td>
                 <td>${new Date(sensor.timestamp).toLocaleString()}</td>
             `;
 
@@ -85,12 +84,13 @@ function fetchData() {
 
 }
 
+// 🔄 actualisation toutes les 5 secondes
+setInterval(fetchData, 5000);
 
-setInterval(fetchData, 5000); // actualise toutes les 5s
-fetchData(); // premier chargement
+// 🚀 premier chargement
+fetchData();
 
 </script>
-
 
 </body>
 </html>

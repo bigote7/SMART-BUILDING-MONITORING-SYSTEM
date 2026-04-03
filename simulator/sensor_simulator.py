@@ -1,28 +1,35 @@
-from datetime import datetime,UTC,timezone
-import paho.mqtt.client as mqtt
 import json
 import random
 import time
+import paho.mqtt.client as mqtt
 
-broker = "localhost"
+BROKER = "localhost"
+PORT = 1883
 
-client = mqtt.Client()
+SENSOR_CODE = "TEMP_001"
+TOPIC = "building/1/room/1/temperature/TEMP_001"
 
-client.connect(broker,1883)
 
-while True:
+def main():
+    client = mqtt.Client()
+    client.connect(BROKER, PORT)
 
-    data = {
-        "sensor_id": "temp_01",
-        "sensor_type": "temperature",
-        "value": random.uniform(20, 25),
-        "timestamp": datetime.now(timezone.utc).isoformat()
-    }
+    print(f" Capteur {SENSOR_CODE} connecté à MQTT")
+    print(f" Publication sur : {TOPIC}")
 
-    client.publish("building/sensors", json.dumps(data))
+    while True:
+        temperature_value = round(random.uniform(20.0, 30.0), 2)
 
-    print("data sent")
+        payload = {
+            "sensor_id": SENSOR_CODE,
+            "value": temperature_value
+        }
 
-    time.sleep(5)
+        client.publish(TOPIC, json.dumps(payload))
+        print(" Envoyé :", payload)
 
-    
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

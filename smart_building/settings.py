@@ -27,7 +27,7 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["127.0.0.1",
 "localhost",
-"192.168.1.14"
+"192.168.1.10"
 ,"100.111.105.136"]
 
 
@@ -36,6 +36,9 @@ ALLOWED_HOSTS = ["127.0.0.1",
 INSTALLED_APPS = [
     'django.contrib.admin',
     'sensors.apps.SensorsConfig',
+    'accounts.apps.AccountsConfig',
+    'building.apps.BuildingConfig',
+    'alerts.apps.AlertsConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -125,3 +128,5 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+AUTH_USER_MODEL = 'accounts.User'

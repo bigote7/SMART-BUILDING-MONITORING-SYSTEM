@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual env
+env/
+venv/
+test/
+
+# Django
+db.sqlite3
+*.sqlite3
+
+# VS Code
+.vscode/
+
+# OS
+Thumbs.db
+
+# Secrets
+.env
