@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 def operator_login(request):
     if request.user.is_authenticated:
         if request.user.role == "operator":
-            return redirect("sensor_page")
+            return redirect("accounts:operator_dashboard")
         elif request.user.role == "admin":
             return redirect("/admin/")
 
@@ -16,11 +16,11 @@ def operator_login(request):
         password = request.POST.get("password")
 
         user = authenticate(request, username=username, password=password)
-        print(user)
+        
         if user is not None:
             if user.role == "operator":
                 login(request, user)
-                return redirect("sensor_page")
+                return redirect("accounts:operator_dashboard")
             else:
                 messages.error(request, "Ce compte n'est pas un compte opérateur.")
         else:
@@ -33,12 +33,12 @@ def operator_login(request):
 def operator_dashboard(request):
     if request.user.role != "operator":
         messages.error(request, "Accès réservé aux opérateurs.")
-        return redirect("operator_login")
+        return redirect("accounts:operator_login")
 
-    return redirect("sensor_page")
+    return redirect("building:operator_buildings")
 
 
 @login_required
 def operator_logout(request):
     logout(request)
-    return redirect("operator_login")
+    return redirect("accounts:operator_login")

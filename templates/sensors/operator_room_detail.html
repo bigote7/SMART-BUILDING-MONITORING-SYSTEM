@@ -1,0 +1,89 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Capteurs - {{ room.name }}</title>
+    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+</head>
+<body>
+    <div class="topbar">
+        <h1>Capteurs - {{ room.name }}</h1>
+        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
+    </div>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a> /
+            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> /
+            <a href="{% url 'building:operator_rooms' floor.id %}">Rooms</a> /
+            {{ room.name }}
+        </div>
+
+        <div class="grid" style="margin-bottom: 25px;">
+            {% for sensor in sensors %}
+                <div class="card">
+                    <h3>{{ sensor.sensor_code }}</h3>
+                    <p class="meta"><strong>Type :</strong> {{ sensor.sensor_type }}</p>
+                    <p class="meta"><strong>Topic :</strong> {{ sensor.mqtt_topic }}</p>
+                    <p class="meta">
+                        <strong>Status :</strong>
+                        {% if sensor.status == "active" %}
+                            <span class="status-active">Active</span>
+                        {% else %}
+                            <span class="status-inactive">{{ sensor.status }}</span>
+                        {% endif %}
+                    </p>
+                </div>
+            {% empty %}
+                <div class="empty-box">Aucun capteur dans cette pièce.</div>
+            {% endfor %}
+        </div>
+
+        <div class="table-wrapper">
+            <h2>Valeurs en temps réel</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code Capteur</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Valeur</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody id="sensor-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function fetchRoomData() {
+            fetch("{% url 'sensors:room_sensor_data_json' room.id %}")
+                .then(response => response.json())
+                .then(data => {
+                    const tableBody = document.getElementById("sensor-table-body");
+                    tableBody.innerHTML = "";
+
+                    data.forEach(item => {
+                        const row = document.createElement("tr");
+
+                        row.innerHTML = `
+                            <td>${item.sensor_code}</td>
+                            <td>${item.sensor_type}</td>
+                            <td>${item.status}</td>
+                            <td>${Number(item.value).toFixed(2)}</td>
+                            <td>${new Date(item.timestamp).toLocaleString()}</td>
+                        `;
+
+                        tableBody.appendChild(row);
+                    });
+                })
+                .catch(error => console.error("Erreur:", error));
+        }
+
+        fetchRoomData();
+        setInterval(fetchRoomData, 5000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Mes bâtiments</title>
+    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+</head>
+<body>
+    <div class="topbar">
+        <h1>Mes bâtiments</h1>
+        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
+    </div>
+
+    <div class="container">
+        {% if buildings %}
+            <div class="grid">
+                {% for building in buildings %}
+                    <a class="card-link" href="{% url 'building:operator_floors' building.id %}">
+                        <div class="card">
+                            <h2>{{ building.name }}</h2>
+                            <p class="meta"><strong>Adresse :</strong> {{ building.address }}</p>
+                            <p class="meta"><strong>Créé par :</strong> {{ building.created_by.username }}</p>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-box">
+                Aucun bâtiment ne vous est assigné.
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

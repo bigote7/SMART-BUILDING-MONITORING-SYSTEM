@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Étages - {{ building.name }}</title>
+    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+</head>
+<body>
+    <div class="topbar">
+        <h1>Étages de {{ building.name }}</h1>
+        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
+    </div>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a> / Floors
+        </div>
+
+        {% if floors %}
+            <div class="grid">
+                {% for floor in floors %}
+                    <a class="card-link" href="{% url 'building:operator_rooms' floor.id %}">
+                        <div class="card">
+                            <h3>Étage {{ floor.number }}</h3>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-box">
+                Aucun étage trouvé.
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

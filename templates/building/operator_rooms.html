@@ -1,0 +1,40 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Pièces - Étage {{ floor.number }}</title>
+    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+</head>
+<body>
+    <div class="topbar">
+        <h1>Pièces - Étage {{ floor.number }}</h1>
+        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
+    </div>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a> /
+            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> /
+            Rooms
+        </div>
+
+        {% if rooms %}
+            <div class="grid">
+                {% for room in rooms %}
+                    <a class="card-link" href="{% url 'sensors:operator_room_detail' room.id %}">
+                        <div class="card">
+                            <h3>{{ room.name }}</h3>
+                            <p class="meta"><strong>Type :</strong> {{ room.type }}</p>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-box">
+                Aucune pièce trouvée.
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
