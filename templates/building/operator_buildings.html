@@ -1,18 +1,28 @@
 {% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mes bâtiments</title>
     <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
 </head>
 <body>
+
     <div class="topbar">
         <h1>Mes bâtiments</h1>
         <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
     </div>
 
     <div class="container">
+        <div class="breadcrumb">
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a>
+        </div>
+
+        <div class="section-title">
+            <h2>Bâtiments assignés</h2>
+        </div>
+
         {% if buildings %}
             <div class="grid">
                 {% for building in buildings %}
@@ -21,6 +31,9 @@
                             <h2>{{ building.name }}</h2>
                             <p class="meta"><strong>Adresse :</strong> {{ building.address }}</p>
                             <p class="meta"><strong>Créé par :</strong> {{ building.created_by.username }}</p>
+                            {% if building.description %}
+                                <p class="meta"><strong>Description :</strong> {{ building.description }}</p>
+                            {% endif %}
                         </div>
                     </a>
                 {% endfor %}
@@ -31,5 +44,6 @@
             </div>
         {% endif %}
     </div>
+
 </body>
 </html>

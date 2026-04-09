@@ -1,12 +1,14 @@
 {% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pièces - Étage {{ floor.number }}</title>
     <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
 </head>
 <body>
+
     <div class="topbar">
         <h1>Pièces - Étage {{ floor.number }}</h1>
         <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
@@ -14,9 +16,13 @@
 
     <div class="container">
         <div class="breadcrumb">
-            <a href="{% url 'building:operator_buildings' %}">Buildings</a> /
-            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> /
-            Rooms
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a> ›
+            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> ›
+            <span>Rooms</span>
+        </div>
+
+        <div class="section-title">
+            <h2>Pièces de l’étage</h2>
         </div>
 
         {% if rooms %}
@@ -24,8 +30,9 @@
                 {% for room in rooms %}
                     <a class="card-link" href="{% url 'sensors:operator_room_detail' room.id %}">
                         <div class="card">
-                            <h3>{{ room.name }}</h3>
+                            <h2>{{ room.name }}</h2>
                             <p class="meta"><strong>Type :</strong> {{ room.type }}</p>
+                            <p class="meta"><strong>Étage :</strong> {{ floor.number }}</p>
                         </div>
                     </a>
                 {% endfor %}
@@ -36,5 +43,6 @@
             </div>
         {% endif %}
     </div>
+
 </body>
 </html>

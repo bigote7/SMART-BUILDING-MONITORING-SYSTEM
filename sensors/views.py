@@ -43,21 +43,25 @@ def room_sensor_data_json(request, room_id):
         id=room_id
     )
 
-    qs = (
-        SensorData.objects.select_related("sensor")
-        .filter(sensor__room=room)
-        .order_by("-timestamp")
-    )
+    sensors = Sensor.objects.filter(room=room)
 
-    data = [
-        {
-            "sensor_code": d.sensor.sensor_code,
-            "sensor_type": d.sensor.sensor_type,
-            "status": d.sensor.status,
-            "value": d.value,
-            "timestamp": d.timestamp,
-        }
-        for d in qs[:30]
-    ]
+    data = []
+
+    for sensor in sensors:
+        last_data = (
+            SensorData.objects
+            .filter(sensor=sensor)
+            .order_by("-timestamp")
+            .first()
+        )
+
+        data.append({
+            "sensor_code": sensor.sensor_code,
+            "sensor_type": sensor.sensor_type,
+            "mqtt_topic": sensor.mqtt_topic,
+            "status": sensor.status,
+            "value": last_data.value if last_data else None,
+            "timestamp": last_data.timestamp if last_data else None,
+        })
 
     return JsonResponse(data, safe=False)

@@ -1,60 +1,42 @@
 {% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Capteurs - {{ room.name }}</title>
     <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
 </head>
 <body>
+
     <div class="topbar">
         <h1>Capteurs - {{ room.name }}</h1>
         <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
     </div>
 
     <div class="container">
+
         <div class="breadcrumb">
-            <a href="{% url 'building:operator_buildings' %}">Buildings</a> /
-            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> /
-            <a href="{% url 'building:operator_rooms' floor.id %}">Rooms</a> /
-            {{ room.name }}
+            <a href="{% url 'building:operator_buildings' %}">Buildings</a> ›
+            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> ›
+            <a href="{% url 'building:operator_rooms' floor.id %}">Rooms</a> ›
+            <span>{{ room.name }}</span>
         </div>
 
-        <div class="grid" style="margin-bottom: 25px;">
-            {% for sensor in sensors %}
-                <div class="card">
-                    <h3>{{ sensor.sensor_code }}</h3>
-                    <p class="meta"><strong>Type :</strong> {{ sensor.sensor_type }}</p>
-                    <p class="meta"><strong>Topic :</strong> {{ sensor.mqtt_topic }}</p>
-                    <p class="meta">
-                        <strong>Status :</strong>
-                        {% if sensor.status == "active" %}
-                            <span class="status-active">Active</span>
-                        {% else %}
-                            <span class="status-inactive">{{ sensor.status }}</span>
-                        {% endif %}
-                    </p>
-                </div>
-            {% empty %}
-                <div class="empty-box">Aucun capteur dans cette pièce.</div>
-            {% endfor %}
+        <div class="section-title">
+            <h2>Capteurs de la pièce</h2>
+            <span class="live-indicator">
+                <span class="live-indicator__dot"></span>
+                Temps réel · 3s
+            </span>
         </div>
 
-        <div class="table-wrapper">
-            <h2>Valeurs en temps réel</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Code Capteur</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Valeur</th>
-                        <th>Timestamp</th>
-                    </tr>
-                </thead>
-                <tbody id="sensor-table-body"></tbody>
-            </table>
+        <div id="sensor-cards" class="grid">
+            <div class="empty-box">
+                Chargement des capteurs...
+            </div>
         </div>
+
     </div>
 
     <script>
@@ -62,28 +44,81 @@
             fetch("{% url 'sensors:room_sensor_data_json' room.id %}")
                 .then(response => response.json())
                 .then(data => {
-                    const tableBody = document.getElementById("sensor-table-body");
-                    tableBody.innerHTML = "";
+                    const container = document.getElementById("sensor-cards");
+                    container.innerHTML = "";
 
-                    data.forEach(item => {
-                        const row = document.createElement("tr");
+                    if (data.length === 0) {
+                        container.innerHTML = `
+                            <div class="empty-box">
+                                Aucun capteur trouvé dans cette pièce.
+                            </div>
+                        `;
+                        return;
+                    }
 
-                        row.innerHTML = `
-                            <td>${item.sensor_code}</td>
-                            <td>${item.sensor_type}</td>
-                            <td>${item.status}</td>
-                            <td>${Number(item.value).toFixed(2)}</td>
-                            <td>${new Date(item.timestamp).toLocaleString()}</td>
+                    data.forEach((sensor, index) => {
+                        const card = document.createElement("div");
+                        card.classList.add("sensor-full-card");
+                        card.style.animationDelay = (index * 0.08) + "s";
+
+                        const statusClass = sensor.status === "active"
+                            ? "status-active"
+                            : "status-inactive";
+
+                        const valueDisplay = sensor.value !== null && sensor.value !== undefined
+                            ? Number(sensor.value).toFixed(2)
+                            : "--";
+
+                        const timestampDisplay = sensor.timestamp
+                            ? new Date(sensor.timestamp).toLocaleString()
+                            : "Aucune donnée";
+
+                        card.innerHTML = `
+                            <h3>${sensor.sensor_code}</h3>
+
+                            <div class="sensor-type-badge">
+                                ${sensor.sensor_type}
+                            </div>
+
+                            <p class="meta">
+                                <strong>Status :</strong>
+                                <span class="${statusClass}">${sensor.status}</span>
+                            </p>
+
+                            <div class="live-value value-${sensor.sensor_type}">
+                                ${valueDisplay}
+                            </div>
+
+                            <div class="card-divider"></div>
+
+                            <div class="topic-box">
+                                <strong>Topic :</strong><br>
+                                ${sensor.mqtt_topic}
+                            </div>
+
+                            <p class="timestamp">
+                                Dernière mise à jour : ${timestampDisplay}
+                            </p>
                         `;
 
-                        tableBody.appendChild(row);
+                        container.appendChild(card);
                     });
                 })
-                .catch(error => console.error("Erreur:", error));
+                .catch(error => {
+                    console.error("Erreur lors du chargement des données :", error);
+
+                    const container = document.getElementById("sensor-cards");
+                    container.innerHTML = `
+                        <div class="empty-box">
+                            Erreur lors du chargement des données temps réel.
+                        </div>
+                    `;
+                });
         }
 
         fetchRoomData();
-        setInterval(fetchRoomData, 5000);
+        setInterval(fetchRoomData, 3000);
     </script>
+
 </body>
 </html>
