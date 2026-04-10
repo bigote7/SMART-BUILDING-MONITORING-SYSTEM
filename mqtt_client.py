@@ -2,13 +2,12 @@ import json
 import os
 import django
 import paho.mqtt.client as mqtt
-
 # Charger Django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "smart_building.settings")
 django.setup()
 
 from sensors.models import Sensor, SensorData
-
+from ai_engine.services import run_agents_for_room
 
 BROKER = "localhost"
 PORT = 1883
@@ -35,7 +34,7 @@ def on_message(client, userdata, msg):
         print(f" Payload JSON invalide : {e}")
         return
 
-    sensor_code = data.get("sensor_id")
+    sensor_code = data.get("sensor_code")
     value = data.get("value")
 
     if sensor_code is None or value is None:
@@ -65,7 +64,8 @@ def on_message(client, userdata, msg):
         sensor=sensor,
         value=numeric_value
     )
-
+    print(run_agents_for_room(sensor.room,sensor))
+    run_agents_for_room(sensor.room,sensor)
     print(f" Donnée enregistrée : {sensor.sensor_code} = {numeric_value}")
 
 

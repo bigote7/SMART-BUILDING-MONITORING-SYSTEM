@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from building.models import Room
 from .models import Sensor, SensorData
-
+from alerts.models import Alert
 
 def operator_required(view_func):
     def wrapper(request, *args, **kwargs):
@@ -13,6 +13,8 @@ def operator_required(view_func):
             return redirect("accounts:operator_login")
         return view_func(request, *args, **kwargs)
     return wrapper
+
+
 
 
 @login_required
@@ -27,11 +29,16 @@ def operator_room_detail(request, room_id):
 
     sensors = Sensor.objects.filter(room=room).order_by("sensor_type", "sensor_code")
 
+    alerts = Alert.objects.filter(
+        sensor__room=room
+    ).select_related("sensor").order_by("-created_at")[:10]
+
     return render(request, "sensors/operator_room_detail.html", {
         "room": room,
         "floor": room.floor,
         "building": room.floor.building,
-        "sensors": sensors
+        "sensors": sensors,
+        "alerts": alerts,
     })
 
 

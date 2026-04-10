@@ -7,7 +7,7 @@ BROKER = "localhost"
 PORT = 1883
 
 SENSOR_CODE = "TEMP_001"
-TOPIC = "building/1/room/1/temperature/TEMP_001"
+TOPIC = "building/1/room/2/temperature/TEMP_001"
 
 
 def main():
@@ -18,10 +18,10 @@ def main():
     print(f" Publication sur : {TOPIC}")
 
     while True:
-        temperature_value = round(random.uniform(20.0, 30.0), 2)
+        temperature_value = round(random.uniform(15.0, 30.0), 2)
 
         payload = {
-            "sensor_id": SENSOR_CODE,
+            "sensor_code": SENSOR_CODE,
             "value": temperature_value
         }
 

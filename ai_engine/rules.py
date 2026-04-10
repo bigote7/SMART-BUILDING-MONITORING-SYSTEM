@@ -1,0 +1,11 @@
+# seuils métier
+
+TEMP_MAX = 28
+TEMP_MIN = 18
+
+HUMIDITY_MIN = 30
+HUMIDITY_MAX = 70
+
+CO2_MAX = 1000
+
+NO_MOTION_THRESHOLD = 300  # secondes

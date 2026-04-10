@@ -37,6 +37,43 @@
             </div>
         </div>
 
+        <div class="section-title" style="margin-top: 40px;">
+            <h2>Alertes récentes</h2>
+        </div>
+
+        {% if alerts %}
+            <div class="alerts-list">
+                {% for alert in alerts %}
+                    <div class="alert-card alert-{{ alert.level }}">
+                        <div class="alert-header">
+                            <strong>{{ alert.sensor.sensor_code }}</strong>
+                            <span class="alert-badge">{{ alert.level }}</span>
+                        </div>
+
+                        <p class="alert-message">
+                            {{ alert.message }}
+                        </p>
+
+                        <p class="alert-meta">
+                            {{ alert.created_at|date:"Y-m-d H:i" }}
+                        </p>
+
+                        <p class="alert-meta">
+                            {% if alert.handled_by %}
+                                ✅ Traité par {{ alert.handled_by.username }}
+                            {% else %}
+                                ❌ Non traité
+                            {% endif %}
+                        </p>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-box">
+                Aucune alerte pour cette pièce.
+            </div>
+        {% endif %}
+
     </div>
 
     <script>
@@ -56,10 +93,9 @@
                         return;
                     }
 
-                    data.forEach((sensor, index) => {
+                    data.forEach((sensor) => {
                         const card = document.createElement("div");
                         card.classList.add("sensor-full-card");
-                        card.style.animationDelay = (index * 0.08) + "s";
 
                         const statusClass = sensor.status === "active"
                             ? "status-active"
