@@ -7,10 +7,14 @@ from alerts.models import Alert
 from datetime import datetime
 
 
-def run_agents_for_room(room,sensor):
-
-    # récupérer dernières valeurs
-    data = SensorData.objects.filter(sensor__room=room).order_by("-timestamp")[:50]
+def run_agents_for_room(room, trigger_sensor):
+    # récupérer les 50 dernières données de la room
+    data = (
+        SensorData.objects
+        .filter(sensor__room=room)
+        .select_related("sensor")
+        .order_by("-timestamp")[:50]
+    )
 
     temp = None
     humidity = None
@@ -20,47 +24,73 @@ def run_agents_for_room(room,sensor):
     temp_values = []
 
     for d in data:
-        if d.sensor.sensor_type == "temperature":
-            temp = d.value
-            temp_values.append(d.value)
+        sensor_type = d.sensor.sensor_type
+        value = d.normalized_value
 
-        elif d.sensor.sensor_type == "humidity":
-            humidity = d.value
+        # garder seulement la valeur la plus récente de chaque type
+        if sensor_type == "temperature":
+            if temp is None:
+                temp = value
+            temp_values.append(value)
 
-        elif d.sensor.sensor_type == "co2":
-            co2 = d.value
+        elif sensor_type == "humidity":
+            if humidity is None:
+                humidity = value
 
-        elif d.sensor.sensor_type == "motion":
-            motion = d.value
+        elif sensor_type == "co2":
+            if co2 is None:
+                co2 = value
+
+        elif sensor_type == "motion":
+            if motion is None:
+                motion = value
 
     results = []
 
-    # agents
-    results.append(ComfortAgent().evaluate(temp, humidity))
-    results.append(AirQualityAgent().evaluate(co2))
-    results.append(EnergyAgent().evaluate(motion, temp))
+    # agents rule-based
+    comfort_result = ComfortAgent().evaluate(temp, humidity)
+    if comfort_result:
+        results.append(comfort_result)
+
+    air_result = AirQualityAgent().evaluate(co2)
+    if air_result:
+        results.append(air_result)
+
+    energy_result = EnergyAgent().evaluate(motion, temp)
+    if energy_result:
+        results.append(energy_result)
 
     hour = datetime.now().hour
-    results.append(SecurityAgent().evaluate(motion, hour))
+    security_result = SecurityAgent().evaluate(motion, hour)
+    if security_result:
+        results.append(security_result)
 
     # ML anomaly
     anomaly_detector = SimpleAnomalyDetector()
-    if anomaly_detector.detect_temperature(temp_values):
+    if temp_values and anomaly_detector.detect_temperature(temp_values):
         results.append({
             "agent": "ml",
-            "level": "high",
-            "message": "Anomalie détectée sur la température"
+            "severity": "high",
+            "message": "Anomalie détectée sur la température",
+            "sensor": trigger_sensor,
         })
 
-    # filtrer None
-    results = [r for r in results if r]
+    created_alerts = []
 
     # créer alertes
     for r in results:
-        Alert.objects.create(
-            sensor=sensor,
-            message=r["message"],
-            severity=r["level"]
+        alert_sensor = r.get("sensor") or trigger_sensor
+        severity = r.get("severity")
+        message = r.get("message")
+
+        if not alert_sensor or not severity or not message:
+            continue
+
+        alert = Alert.objects.create(
+            sensor=alert_sensor,
+            message=message,
+            severity=severity
         )
+        created_alerts.append(alert)
 
     return results

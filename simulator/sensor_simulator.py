@@ -18,11 +18,13 @@ def main():
     print(f" Publication sur : {TOPIC}")
 
     while True:
-        temperature_value = round(random.uniform(15.0, 30.0), 2)
+        # Génération DIRECTE en Fahrenheit
+        temperature_value = round(random.uniform(59.0, 86.0), 2)
 
         payload = {
             "sensor_code": SENSOR_CODE,
-            "value": temperature_value
+            "value": temperature_value,
+            "unit": "F"
         }
 
         client.publish(TOPIC, json.dumps(payload))

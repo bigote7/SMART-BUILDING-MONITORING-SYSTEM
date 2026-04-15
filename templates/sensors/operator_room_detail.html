@@ -44,10 +44,10 @@
         {% if alerts %}
             <div class="alerts-list">
                 {% for alert in alerts %}
-                    <div class="alert-card alert-{{ alert.level }}">
+                    <div class="alert-card alert-{{ alert.severity }}">
                         <div class="alert-header">
                             <strong>{{ alert.sensor.sensor_code }}</strong>
-                            <span class="alert-badge">{{ alert.level }}</span>
+                            <span class="alert-badge">{{ alert.severity }}</span>
                         </div>
 
                         <p class="alert-message">
@@ -77,6 +77,31 @@
     </div>
 
     <script>
+        function formatSensorValue(sensor) {
+            if (sensor.value === null || sensor.value === undefined) {
+                return "--";
+            }
+
+            if (sensor.sensor_type === "motion") {
+                return Number(sensor.value) === 1 ? "Détecté" : "Aucun mouvement";
+            }
+
+            const numericValue = Number(sensor.value);
+            const formattedValue = Number.isNaN(numericValue)
+                ? sensor.value
+                : numericValue.toFixed(2);
+
+            return sensor.unit ? `${formattedValue} ${sensor.unit}` : formattedValue;
+        }
+
+        function formatTimestamp(timestamp) {
+            if (!timestamp) {
+                return "Aucune donnée";
+            }
+
+            return new Date(timestamp).toLocaleString();
+        }
+
         function fetchRoomData() {
             fetch("{% url 'sensors:room_sensor_data_json' room.id %}")
                 .then(response => response.json())
@@ -101,13 +126,8 @@
                             ? "status-active"
                             : "status-inactive";
 
-                        const valueDisplay = sensor.value !== null && sensor.value !== undefined
-                            ? Number(sensor.value).toFixed(2)
-                            : "--";
-
-                        const timestampDisplay = sensor.timestamp
-                            ? new Date(sensor.timestamp).toLocaleString()
-                            : "Aucune donnée";
+                        const valueDisplay = formatSensorValue(sensor);
+                        const timestampDisplay = formatTimestamp(sensor.timestamp);
 
                         card.innerHTML = `
                             <h3>${sensor.sensor_code}</h3>

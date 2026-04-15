@@ -1,25 +1,36 @@
-from datetime import datetime, UTC
 import paho.mqtt.client as mqtt
 import json
 import random
 import time
 
-broker = "localhost"
+BROKER = "localhost"
+PORT = 1883
 
-client = mqtt.Client()
-client.connect(broker, 1883)
+SENSOR_CODE = "CO2_001"
+TOPIC = "building/1/room/2/co2/CO2_001"
 
-while True:
-    data = {
-        "sensor_code": "CO2_001",
-        "sensor_type": "co2",
-        "value": random.randint(400, 1200),  # ppm
-        "timestamp": datetime.now(UTC).isoformat()
-    }
 
-    topic = "building/1/room/2/co2/CO2_001"
+def main():
+    client = mqtt.Client()
+    client.connect(BROKER, PORT)
 
-    client.publish(topic, json.dumps(data))
-    print("CO2 sent:", data)
+    print(f" Capteur {SENSOR_CODE} connecté")
+    print(f" Topic : {TOPIC}")
 
-    time.sleep(5)
+    while True:
+        co2_value = random.randint(400, 1200)  # ppm réaliste
+
+        payload = {
+            "sensor_code": SENSOR_CODE,
+            "value": co2_value,
+            "unit": "ppm"
+        }
+
+        client.publish(TOPIC, json.dumps(payload))
+        print(" CO2 envoyé :", payload)
+
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

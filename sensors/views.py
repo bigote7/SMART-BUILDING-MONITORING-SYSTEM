@@ -5,6 +5,7 @@ from building.models import Room
 from .models import Sensor, SensorData
 from alerts.models import Alert
 
+
 def operator_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -13,8 +14,6 @@ def operator_required(view_func):
             return redirect("accounts:operator_login")
         return view_func(request, *args, **kwargs)
     return wrapper
-
-
 
 
 @login_required
@@ -29,9 +28,12 @@ def operator_room_detail(request, room_id):
 
     sensors = Sensor.objects.filter(room=room).order_by("sensor_type", "sensor_code")
 
-    alerts = Alert.objects.filter(
-        sensor__room=room
-    ).select_related("sensor").order_by("-created_at")[:10]
+    alerts = (
+        Alert.objects
+        .filter(sensor__room=room)
+        .select_related("sensor")
+        .order_by("-created_at")[:10]
+    )
 
     return render(request, "sensors/operator_room_detail.html", {
         "room": room,
@@ -50,7 +52,7 @@ def room_sensor_data_json(request, room_id):
         id=room_id
     )
 
-    sensors = Sensor.objects.filter(room=room)
+    sensors = Sensor.objects.filter(room=room).order_by("sensor_type", "sensor_code")
 
     data = []
 
@@ -67,8 +69,14 @@ def room_sensor_data_json(request, room_id):
             "sensor_type": sensor.sensor_type,
             "mqtt_topic": sensor.mqtt_topic,
             "status": sensor.status,
-            "value": last_data.value if last_data else None,
-            "timestamp": last_data.timestamp if last_data else None,
+
+            "raw_value": last_data.raw_value if last_data else None,
+            "raw_unit": last_data.raw_unit if last_data else None,
+
+            "value": last_data.normalized_value if last_data else None,
+            "unit": last_data.normalized_unit if last_data else None,
+
+            "timestamp": last_data.timestamp.isoformat() if last_data else None,
         })
 
     return JsonResponse(data, safe=False)

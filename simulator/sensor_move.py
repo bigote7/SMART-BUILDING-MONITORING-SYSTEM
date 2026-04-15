@@ -4,24 +4,34 @@ import json
 import random
 import time
 
-broker = "localhost"
+BROKER = "localhost"
+PORT = 1883
 
-client = mqtt.Client()
-client.connect(broker, 1883)
+SENSOR_CODE = "MOTION_001"
+TOPIC = "building/1/room/2/motion/MOTION_001"
 
-while True:
-    motion_detected = random.choice([0, 1])
 
-    data = {
-        "sensor_code": "MOTION_001",
-        "sensor_type": "motion",
-        "value": motion_detected,
-        "timestamp": datetime.now(UTC).isoformat()
-    }
+def main():
+    client = mqtt.Client()
+    client.connect(BROKER, PORT)
 
-    topic = "building/1/room/2/motion/MOTION_001"
+    print(f" Capteur {SENSOR_CODE} connecté")
+    print(f" Topic : {TOPIC}")
 
-    client.publish(topic, json.dumps(data))
-    print("Motion sent:", data)
+    while True:
+        motion_detected = random.choice([0, 1])
 
-    time.sleep(3)
+        payload = {
+            "sensor_code": SENSOR_CODE,
+            "value": motion_detected,
+            "unit": "state"
+        }
+
+        client.publish(TOPIC, json.dumps(payload))
+        print(" Motion envoyé :", payload)
+
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()

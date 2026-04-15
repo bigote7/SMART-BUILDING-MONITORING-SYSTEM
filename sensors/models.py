@@ -10,7 +10,6 @@ class Sensor(models.Model):
         ("motion", "Motion"),
     )
 
-    # ID réel du capteur, défini côté matériel / script
     sensor_code = models.CharField(max_length=100, unique=True)
 
     room = models.ForeignKey(
@@ -21,7 +20,6 @@ class Sensor(models.Model):
 
     sensor_type = models.CharField(max_length=50, choices=SENSOR_TYPES)
 
-    # Topic généré automatiquement
     mqtt_topic = models.CharField(max_length=255, unique=True, blank=True)
 
     status = models.CharField(max_length=20, default="active")
@@ -31,15 +29,12 @@ class Sensor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
-        # 1) sauver d'abord pour garantir l'existence de l'objet en base
         super().save(*args, **kwargs)
 
-        # 2) générer le topic à partir de la structure + sensor_code
         building_id = self.room.floor.building.id
         room_id = self.room.id
         topic = f"building/{building_id}/room/{room_id}/{self.sensor_type}/{self.sensor_code}"
 
-        # 3) éviter boucle infinie
         if self.mqtt_topic != topic:
             self.mqtt_topic = topic
             super().save(update_fields=["mqtt_topic"])
@@ -54,8 +49,23 @@ class SensorData(models.Model):
         on_delete=models.CASCADE,
         related_name="data"
     )
-    value = models.FloatField()
+
+    # valeur reçue telle qu'elle arrive du capteur
+    raw_value = models.CharField(max_length=100)
+
+    # unité reçue (ex: C, F, ppm, %, state...)
+    raw_unit = models.CharField(max_length=20, null=True, blank=True)
+
+    # valeur convertie dans l’unité standard du système
+    normalized_value = models.FloatField()
+
+    # unité standard du système
+    normalized_unit = models.CharField(max_length=20)
+
     timestamp = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.sensor.sensor_code} - {self.value} @ {self.timestamp}"
+        return (
+            f"{self.sensor.sensor_code} - "
+            f"{self.normalized_value} {self.normalized_unit} @ {self.timestamp}"
+        )
