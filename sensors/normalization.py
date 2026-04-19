@@ -8,15 +8,12 @@ STANDARD_UNITS = {
     "co2": "ppm",
     "smoke": "ppm",
     "motion": "state",
+    "light": "lux",
+    "water_flow": "L/min",
 }
 
 
 def normalize_sensor_value(sensor_type, value, unit=None):
-    """
-    Retourne un tuple :
-    (normalized_value, normalized_unit)
-    """
-
     if sensor_type == "temperature":
         return normalize_temperature(value, unit)
 
@@ -31,6 +28,12 @@ def normalize_sensor_value(sensor_type, value, unit=None):
 
     elif sensor_type == "motion":
         return normalize_motion(value, unit)
+
+    elif sensor_type == "light":
+        return normalize_light(value, unit)
+
+    elif sensor_type == "water_flow":
+        return normalize_water_flow(value, unit)
 
     raise NormalizationError(f"Type de capteur non supporté : {sensor_type}")
 
@@ -115,13 +118,6 @@ def normalize_smoke(value, unit):
 
 
 def normalize_motion(value, unit):
-    """
-    On normalise motion en :
-    1 = mouvement détecté
-    0 = pas de mouvement
-    unité = state
-    """
-
     if isinstance(value, bool):
         return int(value), "state"
 
@@ -138,3 +134,37 @@ def normalize_motion(value, unit):
             return 0, "state"
 
     raise NormalizationError(f"Valeur motion non supportée : {value}")
+
+
+def normalize_light(value, unit):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        raise NormalizationError(f"Valeur light invalide : {value}")
+
+    if unit is None:
+        unit = "lux"
+
+    unit = unit.strip()
+
+    if unit == "lux":
+        return round(value, 2), "lux"
+
+    raise NormalizationError(f"Unité light non supportée : {unit}")
+
+
+def normalize_water_flow(value, unit):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        raise NormalizationError(f"Valeur water_flow invalide : {value}")
+
+    if unit is None:
+        unit = "L/min"
+
+    unit = unit.strip()
+
+    if unit == "L/min":
+        return round(value, 2), "L/min"
+
+    raise NormalizationError(f"Unité water_flow non supportée : {unit}")

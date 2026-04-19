@@ -8,8 +8,9 @@ class Sensor(models.Model):
         ("co2", "CO2"),
         ("smoke", "Smoke"),
         ("motion", "Motion"),
-    )
-
+        ("light", "Light"),
+        ("water_flow", "Water Flow"),
+                    )
     sensor_code = models.CharField(max_length=100, unique=True)
 
     room = models.ForeignKey(

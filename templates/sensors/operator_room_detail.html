@@ -32,9 +32,43 @@
         </div>
 
         <div id="sensor-cards" class="grid">
-            <div class="empty-box">
-                Chargement des capteurs...
-            </div>
+            {% if sensors %}
+                {% for sensor in sensors %}
+                    <div class="sensor-full-card" id="sensor-card-{{ sensor.sensor_code }}">
+                        <h3>{{ sensor.sensor_code }}</h3>
+
+                        <div class="sensor-type-badge">
+                            {{ sensor.sensor_type }}
+                        </div>
+
+                        <p class="meta">
+                            <strong>Status :</strong>
+                            <span class="sensor-status {% if sensor.status == 'active' %}status-active{% else %}status-inactive{% endif %}">
+                                {{ sensor.status }}
+                            </span>
+                        </p>
+
+                        <div class="live-value value-{{ sensor.sensor_type }}" id="sensor-value-{{ sensor.sensor_code }}">
+                            --
+                        </div>
+
+                        <div class="card-divider"></div>
+
+                        <div class="topic-box">
+                            <strong>Topic :</strong><br>
+                            {{ sensor.mqtt_topic }}
+                        </div>
+
+                        <p class="timestamp" id="sensor-timestamp-{{ sensor.sensor_code }}">
+                            Dernière mise à jour : Aucune donnée
+                        </p>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-box">
+                    Aucun capteur trouvé dans cette pièce.
+                </div>
+            {% endif %}
         </div>
 
         <div class="section-title" style="margin-top: 40px;">
@@ -96,79 +130,48 @@
 
         function formatTimestamp(timestamp) {
             if (!timestamp) {
-                return "Aucune donnée";
+                return "Dernière mise à jour : Aucune donnée";
             }
 
-            return new Date(timestamp).toLocaleString();
+            return `Dernière mise à jour : ${new Date(timestamp).toLocaleString()}`;
+        }
+
+        function updateStatusElement(statusElement, status) {
+            statusElement.textContent = status;
+            statusElement.classList.remove("status-active", "status-inactive");
+
+            if (status === "active") {
+                statusElement.classList.add("status-active");
+            } else {
+                statusElement.classList.add("status-inactive");
+            }
         }
 
         function fetchRoomData() {
             fetch("{% url 'sensors:room_sensor_data_json' room.id %}")
                 .then(response => response.json())
                 .then(data => {
-                    const container = document.getElementById("sensor-cards");
-                    container.innerHTML = "";
-
-                    if (data.length === 0) {
-                        container.innerHTML = `
-                            <div class="empty-box">
-                                Aucun capteur trouvé dans cette pièce.
-                            </div>
-                        `;
-                        return;
-                    }
-
                     data.forEach((sensor) => {
-                        const card = document.createElement("div");
-                        card.classList.add("sensor-full-card");
+                        const valueElement = document.getElementById(`sensor-value-${sensor.sensor_code}`);
+                        const timestampElement = document.getElementById(`sensor-timestamp-${sensor.sensor_code}`);
+                        const cardElement = document.getElementById(`sensor-card-${sensor.sensor_code}`);
 
-                        const statusClass = sensor.status === "active"
-                            ? "status-active"
-                            : "status-inactive";
+                        if (!cardElement || !valueElement || !timestampElement) {
+                            return;
+                        }
 
-                        const valueDisplay = formatSensorValue(sensor);
-                        const timestampDisplay = formatTimestamp(sensor.timestamp);
+                        const statusElement = cardElement.querySelector(".sensor-status");
 
-                        card.innerHTML = `
-                            <h3>${sensor.sensor_code}</h3>
+                        valueElement.textContent = formatSensorValue(sensor);
+                        timestampElement.textContent = formatTimestamp(sensor.timestamp);
 
-                            <div class="sensor-type-badge">
-                                ${sensor.sensor_type}
-                            </div>
-
-                            <p class="meta">
-                                <strong>Status :</strong>
-                                <span class="${statusClass}">${sensor.status}</span>
-                            </p>
-
-                            <div class="live-value value-${sensor.sensor_type}">
-                                ${valueDisplay}
-                            </div>
-
-                            <div class="card-divider"></div>
-
-                            <div class="topic-box">
-                                <strong>Topic :</strong><br>
-                                ${sensor.mqtt_topic}
-                            </div>
-
-                            <p class="timestamp">
-                                Dernière mise à jour : ${timestampDisplay}
-                            </p>
-                        `;
-
-                        container.appendChild(card);
+                        if (statusElement) {
+                            updateStatusElement(statusElement, sensor.status);
+                        }
                     });
                 })
                 .catch(error => {
                     console.error("Erreur lors du chargement des données :", error);
-
-                    const container = document.getElementById("sensor-cards");
-                    container.innerHTML = `
-                        <div class="empty-box">
-                            Erreur lors du chargement des données temps réel.
-                        </div>
-                    `;
                 });
         }
 
