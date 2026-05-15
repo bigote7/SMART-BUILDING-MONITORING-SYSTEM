@@ -19,7 +19,7 @@ def main():
 
     while True:
         # Génération DIRECTE en Fahrenheit
-        temperature_value = round(random.uniform(59.0, 86.0), 2)
+        temperature_value = round(random.uniform(87.0, 96.0), 2)
 
         payload = {
             "sensor_code": SENSOR_CODE,

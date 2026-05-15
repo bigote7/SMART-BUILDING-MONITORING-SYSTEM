@@ -2,15 +2,28 @@ import json
 import os
 import django
 import paho.mqtt.client as mqtt
-
-# Charger Django
+# =========================
+# Configuration Django
+# =========================
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "smart_building.settings")
 django.setup()
 
+# =========================
+# Imports Django
+# =========================
 from sensors.models import Sensor, SensorData
 from sensors.normalization import normalize_sensor_value, NormalizationError
-from ai_engine.services import run_agents_for_room
+from sensors.validators import validate_sensor_value, ValidationErrorSensor
+from ai_engine.services import run_agents_for_sensor_data
+from ml_engine.services import run_ml_analysis_for_sensor_data
+import logging
 
+logger = logging.getLogger(__name__)
+
+
+# =========================
+# Configuration MQTT
+# =========================
 BROKER = "localhost"
 PORT = 1883
 TOPIC_FILTER = "building/#"
@@ -28,7 +41,9 @@ def on_connect(client, userdata, flags, rc):
 def on_message(client, userdata, msg):
     print(f"\nMessage reçu sur topic : {msg.topic}")
 
-    # 1) décoder le JSON
+    # =========================
+    # 1. Lire et parser le JSON
+    # =========================
     try:
         payload_text = msg.payload.decode("utf-8")
         data = json.loads(payload_text)
@@ -37,30 +52,38 @@ def on_message(client, userdata, msg):
         print(f"Payload JSON invalide : {e}")
         return
 
-    # 2) récupérer les champs utiles
+    # =========================
+    # 2. Extraire les données
+    # =========================
     sensor_code = data.get("sensor_code")
     raw_value = data.get("value")
-    raw_unit = data.get("unit")  # peut être None
+    raw_unit = data.get("unit")
 
-    if sensor_code is None or raw_value is None:
-        print("Message incomplet : sensor_code ou value manquant")
+    if sensor_code is None or raw_value is None or raw_unit is None:
+        print("Message incomplet : sensor_code, value ou unit manquant")
         return
 
-    # 3) retrouver le capteur dans la base
+    # =========================
+    # 3. Récupérer le capteur
+    # =========================
     try:
         sensor = Sensor.objects.get(sensor_code=sensor_code)
     except Sensor.DoesNotExist:
         print(f"Capteur inconnu : {sensor_code}")
         return
 
-    # 4) vérifier la cohérence topic / capteur
+    # =========================
+    # 4. Vérifier le topic MQTT
+    # =========================
     if sensor.mqtt_topic != msg.topic:
         print("Topic non cohérent avec le capteur enregistré")
         print("Topic reçu    :", msg.topic)
         print("Topic attendu :", sensor.mqtt_topic)
         return
 
-    # 5) normaliser la valeur selon le type du capteur
+    # =========================
+    # 5. Normalisation
+    # =========================
     try:
         normalized_value, normalized_unit = normalize_sensor_value(
             sensor_type=sensor.sensor_type,
@@ -74,7 +97,21 @@ def on_message(client, userdata, msg):
         print(f"Erreur inattendue pendant la normalisation : {e}")
         return
 
-    # 6) sauvegarder la donnée
+    # =========================
+    # 6. Validation métier
+    # =========================
+    try:
+        validate_sensor_value(sensor.sensor_type, normalized_value)
+    except ValidationErrorSensor as e:
+        print(f"Erreur de validation métier : {e}")
+        return
+    except Exception as e:
+        print(f"Erreur inattendue pendant la validation : {e}")
+        return
+
+    # =========================
+    # 7. Stockage SensorData
+    # =========================
     sensor_data = SensorData.objects.create(
         sensor=sensor,
         raw_value=str(raw_value),
@@ -84,14 +121,34 @@ def on_message(client, userdata, msg):
     )
 
     print(
-        f"Donnée enregistrée : "
-        f"{sensor.sensor_code} | brut={raw_value} {raw_unit} | "
+        f"Donnée enregistrée : {sensor.sensor_code} | "
+        f"brut={raw_value} {raw_unit} | "
         f"normalisé={normalized_value} {normalized_unit}"
     )
 
-    # 7) lancer les agents AI
-    run_agents_for_room(sensor.room, sensor)
+    # =========================
+    # 8. Appel des agents AI
+    # =========================
+    try:
+        results = run_agents_for_sensor_data(sensor_data)
 
+        if results:
+            print("Alertes générées par les agents :")
+            for result in results:
+                print(
+                    f"- [{result['agent']}] "
+                    f"{result['severity']} | {result['message']}"
+                )
+        else:
+            print("Aucune alerte générée par les agents.")
+
+    except Exception as e:
+        print(f"Erreur pendant l'exécution des agents AI : {e}")
+    # Analyse ML
+    try:
+        run_ml_analysis_for_sensor_data(sensor_data)
+    except Exception as e:
+        logger.exception(f"Erreur analyse ML pour SensorData {sensor_data.id}: {e}")
 
 def main():
     client = mqtt.Client()

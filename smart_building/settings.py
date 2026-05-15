@@ -34,6 +34,8 @@ ALLOWED_HOSTS = ["127.0.0.1",
 # Application definition
 
 INSTALLED_APPS = [
+    "ml_engine.apps.MlEngineConfig",
+    "django_celery_beat",
     'django.contrib.admin',
     'sensors.apps.SensorsConfig',
     'accounts.apps.AccountsConfig',
@@ -133,3 +135,13 @@ STATICFILES_DIRS = [
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
+
+CELERY_BROKER_URL = "redis://localhost:6379/0"
+CELERY_RESULT_BACKEND = "redis://localhost:6379/1"
+
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+
+CELERY_TIMEZONE = "Africa/Casablanca"
+CELERY_ENABLE_UTC = True
