@@ -6,6 +6,8 @@ from building.models import Room
 from .models import Sensor, SensorData
 from alerts.models import Alert
 from ml_engine.models import MLAnomalyResult
+from ml_engine.services import run_ml_forecasting_for_room_by_operator
+from ml_engine.ml.inference import predict_forecast_for_sensor
 
 def operator_required(view_func):
     def wrapper(request, *args, **kwargs):
@@ -157,3 +159,84 @@ def room_sensor_data_json(request, room_id):
         })
 
     return JsonResponse(data, safe=False)
+
+
+
+
+@login_required
+@operator_required
+def operator_run_forecast_room(request, room_id):
+    """
+    L'opérateur clique sur un bouton pour prédire
+    temperature, humidity et co2 dans 1h.
+    """
+
+    if request.method != "POST":
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "Méthode non autorisée. Utilisez POST."
+            },
+            status=405
+        )
+
+    room = get_object_or_404(Room, id=room_id)
+
+    try:
+        results = run_ml_forecasting_for_room_by_operator(room)
+
+        return JsonResponse({
+            "status": "success",
+            "room_id": room.id,
+            "results": results,
+        })
+
+    except Exception as e:
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": str(e),
+            },
+            status=500
+        )
+    
+@login_required
+@operator_required
+def operator_run_forecast_sensor(request, sensor_id):
+    """
+    L'opérateur clique sur le bouton d'une carte capteur
+    pour prédire uniquement ce capteur dans la prochaine heure.
+    """
+
+    if request.method != "POST":
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "Méthode non autorisée. Utilisez POST."
+            },
+            status=405
+        )
+
+    sensor = get_object_or_404(
+        Sensor,
+        id=sensor_id,
+        sensor_type__in=["temperature", "humidity", "co2"],
+        status="active"
+    )
+
+    try:
+        result = predict_forecast_for_sensor(sensor)
+
+        return JsonResponse({
+            "status": "success",
+            "result": result,
+        })
+
+    except Exception as e:
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": str(e),
+            },
+            status=500
+        )

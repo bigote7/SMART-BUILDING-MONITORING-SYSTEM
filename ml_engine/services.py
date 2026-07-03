@@ -34,3 +34,22 @@ def run_ml_analysis_for_sensor_data(sensor_data):
     )
 
     return result
+
+# ==========================================================
+# FORECASTING SERVICE - bouton opérateur
+# ==========================================================
+
+from ml_engine.ml.inference import run_forecasting_for_room_by_operator
+
+
+def run_ml_forecasting_for_room_by_operator(room):
+    """
+    Service utilisé par la view quand l'opérateur clique sur le bouton.
+    """
+
+    try:
+        return run_forecasting_for_room_by_operator(room)
+
+    except Exception as e:
+        print(f"[FORECAST SERVICE ERROR] {e}")
+        return []

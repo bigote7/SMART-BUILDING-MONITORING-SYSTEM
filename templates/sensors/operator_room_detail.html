@@ -107,12 +107,37 @@
                             {% endif %}
                         </div>
 
-                        <div class="card-divider"></div>
+                        {% if item.sensor.sensor_type == "temperature" or item.sensor.sensor_type == "humidity" or item.sensor.sensor_type == "co2" %}
+                            <div class="forecast-action-box" id="forecast-action-{{ item.sensor.sensor_code }}">
+                                <div class="forecast-action-header">
+                                    <div>
+                                        <strong>Prévision intelligente</strong>
+                                        <p>Estimer la valeur prévue dans la prochaine heure.</p>
+                                    </div>
 
-                        <div class="topic-box">
-                            <strong>Topic :</strong><br>
-                            {{ item.sensor.mqtt_topic }}
-                        </div>
+                                    <span class="forecast-chip">
+                                        +1h
+                                    </span>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="forecast-btn"
+                                    data-forecast-url="{% url 'sensors:operator_run_forecast_sensor' item.sensor.id %}"
+                                    data-sensor-id="{{ item.sensor.id }}"
+                                    data-sensor-code="{{ item.sensor.sensor_code }}"
+                                    data-sensor-type="{{ item.sensor.sensor_type }}"
+                                >
+                                    Prédire +1h
+                                </button>
+
+                                <div class="forecast-mini-result" id="forecast-mini-result-{{ item.sensor.sensor_code }}">
+                                    Aucune prédiction lancée.
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <div class="card-divider"></div>
 
                         <p class="timestamp" id="sensor-timestamp-{{ item.sensor.sensor_code }}">
                             {% if item.last_data %}
@@ -169,8 +194,28 @@
 
     </div>
 
+    <div id="forecast-modal" class="forecast-modal hidden">
+        <div class="forecast-modal-content">
+            <div class="forecast-modal-header">
+                <div>
+                    <h3 id="forecast-modal-title">Prévision +1h</h3>
+                    <p id="forecast-modal-subtitle">Résultat de prédiction</p>
+                </div>
+
+                <button type="button" class="forecast-modal-close" id="forecast-modal-close">
+                    ×
+                </button>
+            </div>
+
+            <div id="forecast-modal-body" class="forecast-modal-body">
+                Prédiction en cours...
+            </div>
+        </div>
+    </div>
+
     <script>
         const ML_SENSOR_TYPES = ["temperature", "humidity", "co2"];
+        const FORECAST_SENSOR_TYPES = ["temperature", "humidity", "co2"];
 
         function formatSensorValue(sensor) {
             if (sensor.value === null || sensor.value === undefined) {
@@ -323,6 +368,213 @@
                     console.error("Erreur lors du chargement des données :", error);
                 });
         }
+
+        function getCookie(name) {
+            let cookieValue = null;
+
+            if (document.cookie && document.cookie !== "") {
+                const cookies = document.cookie.split(";");
+
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+
+                    if (cookie.substring(0, name.length + 1) === (name + "=")) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+
+            return cookieValue;
+        }
+
+        function openForecastModal(title, subtitle, bodyHtml) {
+            const modal = document.getElementById("forecast-modal");
+            const modalTitle = document.getElementById("forecast-modal-title");
+            const modalSubtitle = document.getElementById("forecast-modal-subtitle");
+            const modalBody = document.getElementById("forecast-modal-body");
+
+            modalTitle.textContent = title;
+            modalSubtitle.textContent = subtitle;
+            modalBody.innerHTML = bodyHtml;
+
+            modal.classList.remove("hidden");
+        }
+
+        function closeForecastModal() {
+            const modal = document.getElementById("forecast-modal");
+            modal.classList.add("hidden");
+        }
+
+        function formatForecastTarget(sensorType) {
+            if (sensorType === "temperature") {
+                return "Température";
+            }
+
+            if (sensorType === "humidity") {
+                return "Humidité";
+            }
+
+            if (sensorType === "co2") {
+                return "CO₂";
+            }
+
+            return sensorType;
+        }
+
+        function buildForecastSuccessHtml(result) {
+            const predictedValue = Number(result.predicted_value).toFixed(2);
+            const targetLabel = formatForecastTarget(result.target);
+
+            return `
+                <div class="forecast-result-card forecast-success">
+                    <div class="forecast-result-label">
+                        ${targetLabel} prévue dans la prochaine heure
+                    </div>
+
+                    <div class="forecast-result-value">
+                        ${predictedValue} ${result.predicted_unit || ""}
+                    </div>
+
+                    <div class="forecast-result-meta">
+                        Capteur : <strong>${result.sensor_code}</strong>
+                    </div>
+
+                    <div class="forecast-result-meta">
+                        Horizon : <strong>+1 heure</strong>
+                    </div>
+
+                    <div class="forecast-result-meta">
+                        Date prévue : <strong>${new Date(result.prediction_for).toLocaleString()}</strong>
+                    </div>
+
+                    <div class="forecast-advice">
+                        Cette prédiction est une aide à la décision. Elle doit être interprétée avec les données temps réel et les alertes récentes.
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildForecastErrorHtml(message) {
+            return `
+                <div class="forecast-result-card forecast-error">
+                    <div class="forecast-result-label">
+                        Prévision non disponible
+                    </div>
+
+                    <p>${message}</p>
+
+                    <div class="forecast-advice">
+                        Vérifiez que le modèle est entraîné, que le capteur est actif et que l'historique récent contient assez de données.
+                    </div>
+                </div>
+            `;
+        }
+
+        function runForecastForSensor(button) {
+            const forecastUrl = button.dataset.forecastUrl;
+            const sensorCode = button.dataset.sensorCode;
+            const sensorType = button.dataset.sensorType;
+
+            const miniResult = document.getElementById(`forecast-mini-result-${sensorCode}`);
+
+            button.disabled = true;
+            button.textContent = "Prédiction...";
+            miniResult.innerHTML = "Calcul de la prévision en cours...";
+
+            openForecastModal(
+                `Prévision ${formatForecastTarget(sensorType)}`,
+                `Capteur ${sensorCode}`,
+                `
+                    <div class="forecast-loading">
+                        Calcul de la prédiction dans la prochaine heure...
+                    </div>
+                `
+            );
+
+            fetch(forecastUrl, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": getCookie("csrftoken"),
+                    "Content-Type": "application/json"
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                button.disabled = false;
+                button.textContent = "Prédire +1h";
+
+                if (data.status !== "success") {
+                    const errorHtml = buildForecastErrorHtml(data.message || "Erreur inconnue.");
+
+                    miniResult.innerHTML = "Prévision non disponible.";
+
+                    openForecastModal(
+                        `Prévision ${formatForecastTarget(sensorType)}`,
+                        `Capteur ${sensorCode}`,
+                        errorHtml
+                    );
+
+                    return;
+                }
+
+                if (!data.result || !data.result.created) {
+                    const reason = data.result ? data.result.reason : "Aucun résultat retourné.";
+                    const errorHtml = buildForecastErrorHtml(reason);
+
+                    miniResult.innerHTML = `Non disponible : ${reason}`;
+
+                    openForecastModal(
+                        `Prévision ${formatForecastTarget(sensorType)}`,
+                        `Capteur ${sensorCode}`,
+                        errorHtml
+                    );
+
+                    return;
+                }
+
+                const successHtml = buildForecastSuccessHtml(data.result);
+
+                miniResult.innerHTML = `
+                    Prévision +1h :
+                    <strong>
+                        ${Number(data.result.predicted_value).toFixed(2)} ${data.result.predicted_unit || ""}
+                    </strong>
+                `;
+
+                openForecastModal(
+                    `Prévision ${formatForecastTarget(sensorType)}`,
+                    `Capteur ${sensorCode}`,
+                    successHtml
+                );
+            })
+            .catch(error => {
+                button.disabled = false;
+                button.textContent = "Prédire +1h";
+
+                miniResult.innerHTML = "Erreur pendant la prédiction.";
+
+                openForecastModal(
+                    `Prévision ${formatForecastTarget(sensorType)}`,
+                    `Capteur ${sensorCode}`,
+                    buildForecastErrorHtml(error)
+                );
+            });
+        }
+
+        document.querySelectorAll(".forecast-btn").forEach((button) => {
+            button.addEventListener("click", function () {
+                runForecastForSensor(this);
+            });
+        });
+
+        document.getElementById("forecast-modal-close").addEventListener("click", closeForecastModal);
+
+        document.getElementById("forecast-modal").addEventListener("click", function (event) {
+            if (event.target.id === "forecast-modal") {
+                closeForecastModal();
+            }
+        });
 
         fetchRoomData();
         setInterval(fetchRoomData, 3000);

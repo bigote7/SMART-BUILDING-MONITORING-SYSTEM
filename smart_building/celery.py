@@ -18,4 +18,9 @@ app.conf.beat_schedule = {
         "task": "ml_engine.tasks.train_ml_models_task",
         "schedule": crontab(day_of_week="sunday", hour=2, minute=0),
     },
+
+    "train-forecasting-models-every-week": {
+        "task": "ml_engine.tasks.train_forecasting_models_task",
+        "schedule": crontab(day_of_week="sunday", hour=3, minute=0),
+    },
 }

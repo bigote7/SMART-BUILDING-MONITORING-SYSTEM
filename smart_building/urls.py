@@ -23,3 +23,13 @@ urlpatterns = [
     path('building/',include('building.urls')),
     path('accounts/',include('accounts.urls')),
 ]
+
+
+# 1. Modifie le texte "Django administration" en haut de chaque page
+admin.site.site_header = "Smart Building Admin"
+
+# 2. Modifie le titre du site dans l'onglet du navigateur
+admin.site.site_title = "Espace Admin"
+
+# 3. Modifie le titre sur la page de connexion / accueil de l'admin
+admin.site.index_title = "Bienvenue dans votre espace de gestion"
