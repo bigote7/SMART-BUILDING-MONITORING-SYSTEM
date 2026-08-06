@@ -8,6 +8,8 @@ from alerts.models import Alert
 from ml_engine.models import MLAnomalyResult
 from ml_engine.services import run_ml_forecasting_for_room_by_operator
 from ml_engine.ml.inference import predict_forecast_for_sensor
+from ml_engine.trust_service import get_sensor_trust_payload
+from ml_engine.occupancy_service import room_occupancy_summary
 
 def operator_required(view_func):
     def wrapper(request, *args, **kwargs):
@@ -55,10 +57,13 @@ def operator_room_detail(request, room_id):
                 .first()
             )
 
+        trust_payload = get_sensor_trust_payload(sensor)
+
         sensor_cards.append({
             "sensor": sensor,
             "last_data": last_data,
             "ml_result": ml_result,
+            "trust": trust_payload,
         })
 
     alerts = (
@@ -68,6 +73,8 @@ def operator_room_detail(request, room_id):
         .order_by("-created_at")[:10]
     )
 
+    occupancy = room_occupancy_summary(room)
+
     return render(request, "sensors/operator_room_detail.html", {
         "room": room,
         "floor": room.floor,
@@ -75,6 +82,7 @@ def operator_room_detail(request, room_id):
         "sensors": sensors,
         "sensor_cards": sensor_cards,
         "alerts": alerts,
+        "occupancy": occupancy,
     })
 
 
@@ -156,6 +164,9 @@ def room_sensor_data_json(request, room_id):
             "ml_available": ml_available,
             "ml_is_anomaly": ml_is_anomaly,
             "ml_score": ml_score,
+
+            # Trust Score
+            **get_sensor_trust_payload(sensor),
         })
 
     return JsonResponse(data, safe=False)

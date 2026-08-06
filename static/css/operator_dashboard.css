@@ -640,6 +640,40 @@ body {
     border: 1px solid #dee2e6;
 }
 
+.trust-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.trust-reliable {
+    background: #e8f5e9;
+    color: #1b5e20;
+    border: 1px solid #a5d6a7;
+}
+
+.trust-suspect {
+    background: #fff8e1;
+    color: #e65100;
+    border: 1px solid #ffe082;
+}
+
+.trust-offline {
+    background: #ffebee;
+    color: #b71c1c;
+    border: 1px solid #ef9a9a;
+}
+
+.trust-unknown {
+    background: #f1f3f5;
+    color: #6c757d;
+    border: 1px solid #dee2e6;
+}
+
 .ml-score {
     margin-top: 6px;
     color: #6c757d;
@@ -878,4 +912,190 @@ body {
     color: var(--text-soft);
     font-size: 13px;
     line-height: 1.5;
+}
+
+/* =========================
+   ENERGY PAGE
+========================= */
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.topbar-link-active {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+}
+
+.section-subtitle {
+    margin-top: 8px;
+    color: var(--text-soft);
+    font-size: 14px;
+    line-height: 1.5;
+    max-width: 720px;
+}
+
+.energy-filter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow-soft);
+}
+
+.energy-filter label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-soft);
+}
+
+.energy-filter select {
+    min-width: 220px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid #bfdbfe;
+    background: white;
+    color: var(--text-main);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 34px;
+}
+
+.kpi-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(14px);
+}
+
+.kpi-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-soft);
+    margin-bottom: 10px;
+}
+
+.kpi-value {
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: var(--blue-main);
+}
+
+.kpi-danger {
+    color: #dc2626;
+}
+
+.kpi-warn {
+    color: #ea580c;
+}
+
+.energy-section-title {
+    margin-top: 10px;
+}
+
+.energy-section-title h2 {
+    font-size: 24px;
+}
+
+.energy-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.energy-temp {
+    margin: 16px 0 10px;
+    font-size: 40px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: #ea580c;
+}
+
+.energy-risk-card {
+    border-left: 6px solid #f97316;
+}
+
+.energy-two-cols {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 28px;
+    margin-top: 18px;
+}
+
+.energy-top-list {
+    display: grid;
+    gap: 14px;
+}
+
+.energy-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.energy-top-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.kpi-chip {
+    min-width: 42px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: var(--blue-main);
+    border: 1px solid #bfdbfe;
+    font-weight: 900;
+    font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .energy-two-cols {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .energy-filter {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .energy-filter select {
+        width: 100%;
+        min-width: 0;
+    }
 }

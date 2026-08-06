@@ -15,13 +15,21 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path,include
+from django.urls import path, include
+from django.shortcuts import redirect
+
+
+def home_redirect(request):
+    return redirect("accounts:operator_login")
+
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('dashbord/',include('sensors.urls')),
-    path('building/',include('building.urls')),
-    path('accounts/',include('accounts.urls')),
+    path("", home_redirect, name="home"),
+    path("admin/", admin.site.urls),
+    path("dashbord/", include("sensors.urls")),
+    path("building/", include("building.urls")),
+    path("accounts/", include("accounts.urls")),
+    path("api/", include("ai_engine.urls")),
 ]
 
 

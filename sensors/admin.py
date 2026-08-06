@@ -32,6 +32,8 @@ class SensorDataAdmin(admin.ModelAdmin):
         "raw_unit",
         "normalized_value",
         "normalized_unit",
+        "is_imputed",
+        "imputation_method",
         "timestamp",
     )
 
@@ -44,6 +46,7 @@ class SensorDataAdmin(admin.ModelAdmin):
     list_filter = (
         "sensor__sensor_type",
         "normalized_unit",
+        "is_imputed",
         "timestamp",
     )
 

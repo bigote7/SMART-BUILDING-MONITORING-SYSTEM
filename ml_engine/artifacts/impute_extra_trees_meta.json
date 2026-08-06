@@ -1,0 +1,15 @@
+{
+  "method": "extra_trees",
+  "n_lags": 2,
+  "feature_names": [
+    "lag_1",
+    "lead_1",
+    "lag_2",
+    "lead_2",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "n_estimators": 30,
+  "model_path": "C:\\Users\\HP\\smart_building\\ml_engine\\artifacts\\impute_extra_trees.joblib",
+  "test": true
+}

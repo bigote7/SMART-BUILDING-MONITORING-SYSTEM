@@ -16,6 +16,11 @@ from sensors.normalization import normalize_sensor_value, NormalizationError
 from sensors.validators import validate_sensor_value, ValidationErrorSensor
 from ai_engine.services import run_agents_for_sensor_data
 from ml_engine.services import run_ml_analysis_for_sensor_data
+from ml_engine.trust_service import (
+    run_trust_analysis_for_sensor_data,
+    mark_agents_skipped,
+    fill_gaps_before_new_reading,
+)
 import logging
 
 logger = logging.getLogger(__name__)
@@ -117,7 +122,9 @@ def on_message(client, userdata, msg):
         raw_value=str(raw_value),
         raw_unit=raw_unit,
         normalized_value=normalized_value,
-        normalized_unit=normalized_unit
+        normalized_unit=normalized_unit,
+        is_imputed=False,
+        imputation_method="",
     )
 
     print(
@@ -125,6 +132,45 @@ def on_message(client, userdata, msg):
         f"brut={raw_value} {raw_unit} | "
         f"normalisé={normalized_value} {normalized_unit}"
     )
+
+    # =========================
+    # 7a. Reconstruction des trous (imputation, is_imputed=True)
+    # =========================
+    try:
+        imputed_rows = fill_gaps_before_new_reading(sensor_data)
+        if imputed_rows:
+            print(
+                f"Reconstruction : {len(imputed_rows)} point(s) imputé(s) "
+                f"({imputed_rows[0].imputation_method}) — exclus des agents"
+            )
+    except Exception as e:
+        logger.exception(f"Erreur imputation pour SensorData {sensor_data.id}: {e}")
+        print(f"Erreur imputation : {e}")
+
+    # =========================
+    # 7b. Trust Score (qualité du signal) — historique réel uniquement
+    # =========================
+    trust = None
+    trust_result = None
+    try:
+        trust, trust_result = run_trust_analysis_for_sensor_data(sensor_data)
+        print(
+            f"Trust Score : {trust['score']}/100 | "
+            f"{trust['status_label']} | raisons={trust['reasons']}"
+        )
+    except Exception as e:
+        logger.exception(f"Erreur Trust Score pour SensorData {sensor_data.id}: {e}")
+        print(f"Erreur Trust Score : {e}")
+
+    # Donnée douteuse / hors service → pas d'agents métier ni ML
+    # (les points is_imputed ne passent jamais ici)
+    if trust is not None and not trust["is_reliable"]:
+        mark_agents_skipped(trust_result)
+        print(
+            f"Agents / ML ignorés (donnée {trust['status_label'].lower()}, "
+            f"score={trust['score']})"
+        )
+        return
 
     # =========================
     # 8. Appel des agents AI

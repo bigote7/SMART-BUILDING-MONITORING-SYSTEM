@@ -1,5 +1,12 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.shortcuts import render, get_object_or_404, redirect
+from django.utils import timezone
+
+from ai_engine.energy_service import get_energy_overview
+from alerts.models import Alert
+from ml_engine.trust_overview import get_trust_overview
+
 from .models import Building, Floor, Room
 
 
@@ -13,12 +20,299 @@ def operator_required(view_func):
     return wrapper
 
 
+def _format_duration(seconds):
+    if seconds is None:
+        return "—"
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds} s"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} min"
+    hours = minutes // 60
+    rest = minutes % 60
+    return f"{hours} h {rest} min" if rest else f"{hours} h"
+
+
+def _building_status(open_alerts, critical_alerts, rooms_at_risk):
+    if critical_alerts > 0 or rooms_at_risk >= 2:
+        return "critical"
+    if open_alerts > 0 or rooms_at_risk > 0:
+        return "watch"
+    return "healthy"
+
+
+def _building_health(open_alerts, rooms_at_risk):
+    return max(0, min(100, 100 - (open_alerts * 8) - (rooms_at_risk * 12)))
+
+
 @login_required
 @operator_required
 def operator_buildings(request):
-    buildings = Building.objects.filter(operators=request.user).distinct()
-    return render(request, "building/operator_buildings.html", {
-        "buildings": buildings
+    buildings_qs = (
+        Building.objects.filter(operators=request.user)
+        .annotate(
+            floors_count=Count("floors", distinct=True),
+            rooms_count=Count("floors__rooms", distinct=True),
+            sensors_count=Count("floors__rooms__sensors", distinct=True),
+        )
+        .order_by("name")
+    )
+    buildings = list(buildings_qs)
+    building_ids = [b.id for b in buildings]
+
+    open_map = {}
+    critical_map = {}
+    if building_ids:
+        open_rows = (
+            Alert.objects.filter(
+                status="open",
+                sensor__room__floor__building_id__in=building_ids,
+            )
+            .values("sensor__room__floor__building_id")
+            .annotate(c=Count("id"))
+        )
+        open_map = {
+            row["sensor__room__floor__building_id"]: row["c"] for row in open_rows
+        }
+
+        critical_rows = (
+            Alert.objects.filter(
+                status="open",
+                severity="high",
+                sensor__room__floor__building_id__in=building_ids,
+            )
+            .values("sensor__room__floor__building_id")
+            .annotate(c=Count("id"))
+        )
+        critical_map = {
+            row["sensor__room__floor__building_id"]: row["c"] for row in critical_rows
+        }
+
+    risk_by_building = {}
+    if building_ids:
+        energy_overview = get_energy_overview(building_ids=building_ids)
+        for room in energy_overview.get("rooms_at_risk", []):
+            bid = room.get("building_id")
+            if bid is not None:
+                risk_by_building[bid] = risk_by_building.get(bid, 0) + 1
+
+    recent_qs = (
+        Alert.objects.filter(sensor__room__floor__building_id__in=building_ids)
+        .select_related(
+            "sensor",
+            "sensor__room",
+            "sensor__room__floor",
+            "sensor__room__floor__building",
+        )
+        .order_by("-created_at")[:20]
+        if building_ids
+        else Alert.objects.none()
+    )
+
+    building_cards = []
+    total_floors = 0
+    total_rooms = 0
+    total_sensors = 0
+    total_open = 0
+    total_risk = 0
+
+    for b in buildings:
+        floors_count = int(getattr(b, "floors_count", 0) or 0)
+        rooms_count = int(getattr(b, "rooms_count", 0) or 0)
+        sensors_count = int(getattr(b, "sensors_count", 0) or 0)
+        open_alerts = int(open_map.get(b.id, 0))
+        critical_alerts = int(critical_map.get(b.id, 0))
+        rooms_at_risk = int(risk_by_building.get(b.id, 0))
+        health = _building_health(open_alerts, rooms_at_risk)
+        status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
+
+        total_floors += floors_count
+        total_rooms += rooms_count
+        total_sensors += sensors_count
+        total_open += open_alerts
+        total_risk += rooms_at_risk
+
+        building_cards.append(
+            {
+                "id": b.id,
+                "name": b.name,
+                "address": b.address or "",
+                "created_by": b.created_by.username if b.created_by_id else "",
+                "floors_count": floors_count,
+                "rooms_count": rooms_count,
+                "sensors_count": sensors_count,
+                "open_alerts": open_alerts,
+                "critical_alerts": critical_alerts,
+                "rooms_at_risk": rooms_at_risk,
+                "health": health,
+                "status": status,
+                "floors_url": f"/building/operator/buildings/{b.id}/floors/",
+                "energy_url": f"/building/operator/energy/?building_id={b.id}",
+                "trust_url": f"/building/operator/trust/?building_id={b.id}",
+            }
+        )
+
+    buildings_count = len(building_cards)
+    avg_health = (
+        round(sum(c["health"] for c in building_cards) / buildings_count)
+        if buildings_count
+        else 100
+    )
+
+    timeline = [
+        {
+            "id": a.id,
+            "created_at": a.created_at.isoformat(),
+            "message": a.message,
+            "severity": a.severity,
+            "status": a.status,
+            "category": a.category,
+            "room_name": a.sensor.room.name,
+            "building_name": a.sensor.room.floor.building.name,
+            "building_id": a.sensor.room.floor.building_id,
+            "sensor_code": a.sensor.sensor_code,
+        }
+        for a in recent_qs
+    ]
+
+    dashboard = {
+        "generated_at": timezone.now().isoformat(),
+        "kpis": {
+            "buildings": buildings_count,
+            "floors": total_floors,
+            "rooms": total_rooms,
+            "sensors": total_sensors,
+            "open_alerts": total_open,
+            "rooms_at_risk": total_risk,
+            "health": avg_health,
+        },
+        "buildings": building_cards,
+        "timeline": timeline,
+    }
+
+    return render(
+        request,
+        "building/operator_buildings.html",
+        {
+            "buildings": buildings,
+            "building_cards": building_cards,
+            "dashboard": dashboard,
+            "kpis": dashboard["kpis"],
+        },
+    )
+
+
+@login_required
+@operator_required
+def operator_energy(request):
+    buildings = list(
+        Building.objects.filter(operators=request.user).distinct().order_by("name")
+    )
+    building_ids = [b.id for b in buildings]
+
+    selected_building_id = request.GET.get("building_id")
+    selected_building = None
+    if selected_building_id:
+        try:
+            selected_building_id = int(selected_building_id)
+        except (TypeError, ValueError):
+            selected_building_id = None
+        if selected_building_id in building_ids:
+            selected_building = next(
+                (b for b in buildings if b.id == selected_building_id), None
+            )
+        else:
+            selected_building_id = None
+
+    if not building_ids:
+        overview = {
+            "kpis": {
+                "open_alerts": 0,
+                "alerts_24h": 0,
+                "alerts_7d": 0,
+                "rooms_at_risk": 0,
+                "predicted_waste": 0,
+                "trust_blocked": 0,
+            },
+            "rooms_at_risk": [],
+            "predicted_waste_rooms": [],
+            "rooms_monitored": [],
+            "anticipation": {"model_available": False},
+            "recent_alerts": [],
+            "top_rooms_7d": [],
+            "rules": {},
+            "generated_at": None,
+        }
+    elif selected_building_id:
+        overview = get_energy_overview(building_id=selected_building_id)
+    else:
+        overview = get_energy_overview(building_ids=building_ids)
+
+    for key in ("rooms_at_risk", "predicted_waste_rooms", "rooms_monitored"):
+        for room in overview.get(key, []):
+            room["empty_for_label"] = _format_duration(room.get("empty_for_seconds"))
+
+    return render(request, "building/operator_energy.html", {
+        "buildings": buildings,
+        "selected_building": selected_building,
+        "selected_building_id": selected_building_id,
+        "overview": overview,
+    })
+
+
+@login_required
+@operator_required
+def operator_trust(request):
+    """Dashboard fiabilité / Trust Score des capteurs."""
+    buildings = list(
+        Building.objects.filter(operators=request.user).distinct().order_by("name")
+    )
+    building_ids = [b.id for b in buildings]
+
+    selected_building_id = request.GET.get("building_id")
+    selected_building = None
+    if selected_building_id:
+        try:
+            selected_building_id = int(selected_building_id)
+        except (TypeError, ValueError):
+            selected_building_id = None
+        if selected_building_id in building_ids:
+            selected_building = next(
+                (b for b in buildings if b.id == selected_building_id), None
+            )
+        else:
+            selected_building_id = None
+
+    if not building_ids:
+        overview = {
+            "kpis": {
+                "sensors_total": 0,
+                "reliable": 0,
+                "suspect": 0,
+                "offline": 0,
+                "unknown": 0,
+                "avg_score": None,
+                "reliable_pct": 0,
+                "issue_pct": 0,
+                "energy_issues": 0,
+                "agents_skipped_24h": 0,
+                "bar": {"reliable": 0, "suspect": 0, "offline": 0, "unknown": 0},
+            },
+            "sensors": [],
+            "generated_at": timezone.now(),
+            "legend": [],
+        }
+    elif selected_building_id:
+        overview = get_trust_overview(building_id=selected_building_id)
+    else:
+        overview = get_trust_overview(building_ids=building_ids)
+
+    return render(request, "building/operator_trust.html", {
+        "buildings": buildings,
+        "selected_building": selected_building,
+        "selected_building_id": selected_building_id,
+        "overview": overview,
     })
 
 
@@ -30,12 +324,123 @@ def operator_floors(request, building_id):
         id=building_id
     )
 
-    floors = Floor.objects.filter(building=building).order_by("number")
+    floors_qs = (
+        Floor.objects.filter(building=building)
+        .annotate(
+            rooms_count=Count("rooms", distinct=True),
+            sensors_count=Count("rooms__sensors", distinct=True),
+        )
+        .order_by("number")
+    )
+    floors = list(floors_qs)
+    floor_ids = [f.id for f in floors]
 
-    return render(request, "building/operator_floors.html", {
-        "building": building,
-        "floors": floors
-    })
+    open_map = {}
+    critical_map = {}
+    if floor_ids:
+        open_rows = (
+            Alert.objects.filter(
+                status="open",
+                sensor__room__floor_id__in=floor_ids,
+            )
+            .values("sensor__room__floor_id")
+            .annotate(c=Count("id"))
+        )
+        open_map = {row["sensor__room__floor_id"]: row["c"] for row in open_rows}
+
+        critical_rows = (
+            Alert.objects.filter(
+                status="open",
+                severity="high",
+                sensor__room__floor_id__in=floor_ids,
+            )
+            .values("sensor__room__floor_id")
+            .annotate(c=Count("id"))
+        )
+        critical_map = {
+            row["sensor__room__floor_id"]: row["c"] for row in critical_rows
+        }
+
+    risk_by_floor = {}
+    energy_overview = get_energy_overview(building_id=building.id)
+    floor_by_number = {f.number: f.id for f in floors}
+    for room in energy_overview.get("rooms_at_risk", []):
+        fid = floor_by_number.get(room.get("floor_number"))
+        if fid is not None:
+            risk_by_floor[fid] = risk_by_floor.get(fid, 0) + 1
+
+    floor_cards = []
+    total_rooms = 0
+    total_sensors = 0
+    total_open = 0
+    total_risk = 0
+
+    for f in floors:
+        rooms_count = int(getattr(f, "rooms_count", 0) or 0)
+        sensors_count = int(getattr(f, "sensors_count", 0) or 0)
+        open_alerts = int(open_map.get(f.id, 0))
+        critical_alerts = int(critical_map.get(f.id, 0))
+        rooms_at_risk = int(risk_by_floor.get(f.id, 0))
+        health = _building_health(open_alerts, rooms_at_risk)
+        status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
+
+        total_rooms += rooms_count
+        total_sensors += sensors_count
+        total_open += open_alerts
+        total_risk += rooms_at_risk
+
+        floor_cards.append(
+            {
+                "id": f.id,
+                "number": f.number,
+                "rooms_count": rooms_count,
+                "sensors_count": sensors_count,
+                "open_alerts": open_alerts,
+                "critical_alerts": critical_alerts,
+                "rooms_at_risk": rooms_at_risk,
+                "health": health,
+                "status": status,
+                "rooms_url": f"/building/operator/floors/{f.id}/rooms/",
+            }
+        )
+
+    floors_count = len(floor_cards)
+    avg_health = (
+        round(sum(c["health"] for c in floor_cards) / floors_count)
+        if floors_count
+        else 100
+    )
+
+    dashboard = {
+        "generated_at": timezone.now().isoformat(),
+        "building": {
+            "id": building.id,
+            "name": building.name,
+            "address": building.address or "",
+        },
+        "kpis": {
+            "floors": floors_count,
+            "rooms": total_rooms,
+            "sensors": total_sensors,
+            "open_alerts": total_open,
+            "rooms_at_risk": total_risk,
+            "health": avg_health,
+        },
+        "floors": floor_cards,
+        "energy_url": f"/building/operator/energy/?building_id={building.id}",
+    }
+
+    return render(
+        request,
+        "building/operator_floors.html",
+        {
+            "building": building,
+            "floors": floors,
+            "floor_cards": floor_cards,
+            "dashboard": dashboard,
+            "kpis": dashboard["kpis"],
+        },
+    )
 
 
 @login_required
@@ -47,11 +452,158 @@ def operator_rooms(request, floor_id):
         .distinct(),
         id=floor_id
     )
+    building = floor.building
 
-    rooms = Room.objects.filter(floor=floor).order_by("name")
+    rooms_qs = (
+        Room.objects.filter(floor=floor)
+        .annotate(sensors_count=Count("sensors", distinct=True))
+        .order_by("name")
+    )
+    rooms = list(rooms_qs)
+    room_ids = [r.id for r in rooms]
 
-    return render(request, "building/operator_rooms.html", {
-        "building": floor.building,
-        "floor": floor,
-        "rooms": rooms
-    })
+    open_map = {}
+    critical_map = {}
+    if room_ids:
+        open_rows = (
+            Alert.objects.filter(status="open", sensor__room_id__in=room_ids)
+            .values("sensor__room_id")
+            .annotate(c=Count("id"))
+        )
+        open_map = {row["sensor__room_id"]: row["c"] for row in open_rows}
+
+        critical_rows = (
+            Alert.objects.filter(
+                status="open",
+                severity="high",
+                sensor__room_id__in=room_ids,
+            )
+            .values("sensor__room_id")
+            .annotate(c=Count("id"))
+        )
+        critical_map = {row["sensor__room_id"]: row["c"] for row in critical_rows}
+
+    risk_room_ids = set()
+    temp_by_room = {}
+    energy_overview = get_energy_overview(building_id=building.id)
+    for item in energy_overview.get("rooms_at_risk", []):
+        if item.get("floor_number") == floor.number:
+            rid = item.get("room_id")
+            if rid is not None:
+                risk_room_ids.add(rid)
+                if item.get("temperature") is not None:
+                    temp_by_room[rid] = item["temperature"]
+
+    # Latest temperature for rooms not already in energy risk payload
+    from sensors.models import SensorData
+
+    if room_ids:
+        try:
+            temp_sensors = (
+                SensorData.objects.filter(
+                    sensor__room_id__in=room_ids,
+                    sensor__sensor_type="temperature",
+                )
+                .select_related("sensor")
+                .order_by("sensor__room_id", "-timestamp")
+                .distinct("sensor__room_id")
+            )
+            for sd in temp_sensors:
+                rid = sd.sensor.room_id
+                if rid not in temp_by_room:
+                    temp_by_room[rid] = sd.normalized_value
+        except Exception:
+            for room in rooms:
+                if room.id in temp_by_room:
+                    continue
+                latest = (
+                    SensorData.objects.filter(
+                        sensor__room_id=room.id,
+                        sensor__sensor_type="temperature",
+                    )
+                    .order_by("-timestamp")
+                    .first()
+                )
+                if latest:
+                    temp_by_room[room.id] = latest.normalized_value
+
+    room_cards = []
+    total_sensors = 0
+    total_open = 0
+    total_risk = 0
+    room_types = set()
+
+    for room in rooms:
+        sensors_count = int(getattr(room, "sensors_count", 0) or 0)
+        open_alerts = int(open_map.get(room.id, 0))
+        critical_alerts = int(critical_map.get(room.id, 0))
+        at_risk = room.id in risk_room_ids
+        rooms_at_risk = 1 if at_risk else 0
+        health = _building_health(open_alerts, rooms_at_risk)
+        status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
+        room_type = room.type or "—"
+        room_types.add(room_type)
+
+        total_sensors += sensors_count
+        total_open += open_alerts
+        total_risk += rooms_at_risk
+
+        room_cards.append(
+            {
+                "id": room.id,
+                "name": room.name,
+                "type": room_type,
+                "sensors_count": sensors_count,
+                "open_alerts": open_alerts,
+                "critical_alerts": critical_alerts,
+                "at_risk": at_risk,
+                "temperature": temp_by_room.get(room.id),
+                "health": health,
+                "status": status,
+                "detail_url": f"/dashbord/operator/rooms/{room.id}/",
+            }
+        )
+
+    rooms_count = len(room_cards)
+    avg_health = (
+        round(sum(c["health"] for c in room_cards) / rooms_count)
+        if rooms_count
+        else 100
+    )
+
+    dashboard = {
+        "generated_at": timezone.now().isoformat(),
+        "building": {
+            "id": building.id,
+            "name": building.name,
+            "address": building.address or "",
+        },
+        "floor": {
+            "id": floor.id,
+            "number": floor.number,
+        },
+        "kpis": {
+            "rooms": rooms_count,
+            "sensors": total_sensors,
+            "open_alerts": total_open,
+            "rooms_at_risk": total_risk,
+            "health": avg_health,
+        },
+        "room_types": sorted(room_types),
+        "rooms": room_cards,
+        "floors_url": f"/building/operator/buildings/{building.id}/floors/",
+        "energy_url": f"/building/operator/energy/?building_id={building.id}",
+    }
+
+    return render(
+        request,
+        "building/operator_rooms.html",
+        {
+            "building": building,
+            "floor": floor,
+            "rooms": rooms,
+            "room_cards": room_cards,
+            "dashboard": dashboard,
+            "kpis": dashboard["kpis"],
+        },
+    )

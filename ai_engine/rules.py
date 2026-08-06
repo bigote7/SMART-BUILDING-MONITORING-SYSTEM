@@ -40,5 +40,6 @@ WATER_LEAK_THRESHOLD = 0.5
 # =========================
 # Energy rules
 # =========================
-NO_MOTION_THRESHOLD = 300  # secondes
+NO_MOTION_THRESHOLD = 300  # secondes d'absence avant alerte
 TEMP_ENERGY_THRESHOLD = 26  # température élevée sans présence
+ENERGY_ALERT_COOLDOWN_MINUTES = 30  # anti-spam entre deux alertes énergie

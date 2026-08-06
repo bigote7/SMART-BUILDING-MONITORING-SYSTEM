@@ -4,45 +4,200 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pièces - Étage {{ floor.number }}</title>
-    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+    <title>Pièces · Étage {{ floor.number }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_energy.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_buildings.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_rooms.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
 </head>
-<body>
+<body class="energy-body">
 
-    <div class="topbar">
-        <h1>Pièces - Étage {{ floor.number }}</h1>
-        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
+    <div id="rooms-skeleton" class="energy-skeleton" aria-hidden="true">
+        <div class="skeleton-bar"></div>
+        <div class="container py-4">
+            <div class="row g-3">
+                <div class="col-md-4"><div class="skeleton-card"></div></div>
+                <div class="col-md-4"><div class="skeleton-card"></div></div>
+                <div class="col-md-4"><div class="skeleton-card"></div></div>
+            </div>
+        </div>
     </div>
 
-    <div class="container">
-        <div class="breadcrumb">
-            <a href="{% url 'building:operator_buildings' %}">Buildings</a> ›
-            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> ›
-            <span>Rooms</span>
-        </div>
+    <div id="rooms-app" class="energy-app is-loading">
+        {% include "building/includes/operator_nav.html" with nav_active="rooms" nav_building_id=building.id %}
 
-        <div class="section-title">
-            <h2>Pièces de l’étage</h2>
-        </div>
-
-        {% if rooms %}
-            <div class="grid">
-                {% for room in rooms %}
-                    <a class="card-link" href="{% url 'sensors:operator_room_detail' room.id %}">
-                        <div class="card">
-                            <h2>{{ room.name }}</h2>
-                            <p class="meta"><strong>Type :</strong> {{ room.type }}</p>
-                            <p class="meta"><strong>Étage :</strong> {{ floor.number }}</p>
-                        </div>
+        <section class="op-context" aria-label="Contexte de navigation">
+            <div class="op-context__inner">
+                <nav class="op-context__path" aria-label="Fil d'Ariane">
+                    <a href="{% url 'building:operator_buildings' %}">Bâtiments</a>
+                    <span class="op-context__sep" aria-hidden="true">›</span>
+                    <a href="{% url 'building:operator_floors' building.id %}">{{ building.name }}</a>
+                    <span class="op-context__sep" aria-hidden="true">›</span>
+                    <span class="is-current">Étage {{ floor.number }} · Pièces</span>
+                </nav>
+                <div class="op-context__actions">
+                    <a class="op-context__btn" href="{% url 'building:operator_floors' building.id %}">
+                        <i class="fa-solid fa-layer-group"></i> Étages
                     </a>
-                {% endfor %}
+                    <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
+                        <i class="fa-solid fa-bolt"></i> Énergie
+                    </a>
+                    <a class="op-context__btn" href="{% url 'building:operator_trust' %}?building_id={{ building.id }}">
+                        <i class="fa-solid fa-heart-pulse"></i> Fiabilité
+                    </a>
+                </div>
             </div>
-        {% else %}
-            <div class="empty-box">
-                Aucune pièce trouvée.
-            </div>
-        {% endif %}
+        </section>
+
+        <main class="energy-main container-xl">
+            <header class="energy-header fade-in">
+                <div class="energy-header__text">
+                    <h1>Pièces · Étage {{ floor.number }}</h1>
+                    <p>{{ building.name }} — gérez les pièces, capteurs et alertes de cet étage</p>
+                </div>
+                <div class="energy-header__actions">
+                    <span class="live-badge"><span class="live-badge__dot"></span> Données Live</span>
+                    <span class="update-time" id="update-time">
+                        <i class="fa-regular fa-clock"></i> <span>—</span>
+                    </span>
+                    <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_floors' building.id %}">
+                        <i class="fa-solid fa-arrow-left"></i> Étages
+                    </a>
+                    <a class="btn-energy btn-energy--primary" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
+                        <i class="fa-solid fa-bolt"></i> Énergie
+                    </a>
+                    <button type="button" class="btn-energy btn-energy--ghost" id="btn-refresh" aria-label="Actualiser">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                    <button type="button" class="btn-energy btn-energy--soft" id="btn-export" aria-label="Export CSV">
+                        <i class="fa-solid fa-file-csv"></i> CSV
+                    </button>
+                </div>
+            </header>
+
+            <section class="bld-kpi-row rooms-kpi-row" aria-label="KPI pièces">
+                <article class="kpi-premium glass-card">
+                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)"><i class="fa-solid fa-door-open"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Pièces</p>
+                        <p class="kpi-premium__value" data-count="{{ kpis.rooms }}">0</p>
+                        <p class="kpi-premium__delta">Sur cet étage</p>
+                        <div class="kpi-progress"><span id="prog-rooms"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card">
+                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#8b5cf6,#6366f1)"><i class="fa-solid fa-microchip"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Capteurs</p>
+                        <p class="kpi-premium__value" data-count="{{ kpis.sensors }}">0</p>
+                        <p class="kpi-premium__delta">Installés</p>
+                        <div class="kpi-progress"><span id="prog-sensors"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card">
+                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-bell"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Alertes ouvertes</p>
+                        <p class="kpi-premium__value" data-count="{{ kpis.open_alerts }}">0</p>
+                        <p class="kpi-premium__delta">Toutes catégories</p>
+                        <div class="kpi-progress"><span id="prog-alerts"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card">
+                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-bolt"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">À risque énergie</p>
+                        <p class="kpi-premium__value" data-count="{{ kpis.rooms_at_risk }}">0</p>
+                        <p class="kpi-premium__delta">Vide + T élevée</p>
+                        <div class="kpi-progress"><span id="prog-risk"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card">
+                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Santé moyenne</p>
+                        <p class="kpi-premium__value"><span data-count="{{ kpis.health }}">0</span>%</p>
+                        <p class="kpi-premium__delta">Indice pièces</p>
+                        <div class="kpi-progress"><span id="prog-health"></span></div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="energy-filters glass-card slide-up">
+                <div class="energy-filters__client bld-filters">
+                    <div class="filter-field filter-field--grow">
+                        <label for="filter-search"><i class="fa-solid fa-magnifying-glass"></i> Recherche</label>
+                        <input type="search" id="filter-search" class="form-control energy-input" placeholder="Nom de pièce…">
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-type"><i class="fa-solid fa-tags"></i> Type</label>
+                        <select id="filter-type" class="form-select energy-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-status"><i class="fa-solid fa-filter"></i> Statut</label>
+                        <select id="filter-status" class="form-select energy-select">
+                            <option value="">Tous</option>
+                            <option value="healthy">Normal</option>
+                            <option value="watch">Surveillance</option>
+                            <option value="critical">Critique</option>
+                        </select>
+                    </div>
+                    <div class="filter-field filter-field--checks">
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-risk">
+                            <span>Risque énergie</span>
+                        </label>
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-alerts">
+                            <span>Avec alertes</span>
+                        </label>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-sort"><i class="fa-solid fa-arrow-down-a-z"></i> Tri</label>
+                        <select id="filter-sort" class="form-select energy-select">
+                            <option value="name">Nom</option>
+                            <option value="temp">Température</option>
+                            <option value="alerts">Alertes</option>
+                            <option value="health">Santé</option>
+                        </select>
+                    </div>
+                    <div class="view-switch" role="group" aria-label="Affichage">
+                        <button type="button" class="view-switch__btn is-active" data-view="grid" aria-pressed="true">
+                            <i class="fa-solid fa-grip"></i> Grille
+                        </button>
+                        <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">
+                            <i class="fa-solid fa-list"></i> Liste
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="energy-section" id="rooms-list">
+                <div class="section-head">
+                    <h2><i class="fa-solid fa-door-closed"></i> Pièces de l’étage</h2>
+                    <span class="section-count" id="rooms-count">0</span>
+                </div>
+
+                <div id="rooms-empty" class="empty-state glass-card" hidden>
+                    <div class="empty-state__icon"><i class="fa-solid fa-door-closed"></i></div>
+                    <h3>Aucune pièce trouvée</h3>
+                    <p>Cet étage n’a pas encore de pièces configurées.</p>
+                    <button type="button" class="btn-energy btn-energy--primary" id="btn-refresh-empty">
+                        <i class="fa-solid fa-rotate"></i> Actualiser
+                    </button>
+                </div>
+
+                <div id="rooms-grid" class="rooms-mgmt-grid" role="list"></div>
+            </section>
+        </main>
     </div>
 
+    {{ dashboard|json_script:"rooms-dashboard-data" }}
+    <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
+    <script src="{% static 'js/operator_rooms.js' %}?v=4"></script>
 </body>
 </html>

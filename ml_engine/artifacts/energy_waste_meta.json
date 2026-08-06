@@ -1,0 +1,383 @@
+{
+  "method": "rf_multitask_v2",
+  "champion": "gru_multitask",
+  "window_steps": 24,
+  "horizon_steps": 24,
+  "step_minutes": 5,
+  "horizon_minutes": 120,
+  "temp_threshold": 26,
+  "empty_steps_needed": 1,
+  "n_samples": 32068,
+  "dataset": {
+    "source": "sim",
+    "parts": [
+      {
+        "kind": "sim",
+        "rows": 32068,
+        "rooms": 4
+      }
+    ],
+    "rows": 32068,
+    "groups": 4,
+    "positive_rate": 0.1743
+  },
+  "feature_names": [
+    "temp_last",
+    "temp_mean",
+    "temp_std",
+    "temp_slope",
+    "temp_max",
+    "hum_last",
+    "hum_mean",
+    "co2_last",
+    "co2_mean",
+    "motion_last",
+    "motion_mean",
+    "empty_streak",
+    "waste_now",
+    "hour_sin",
+    "hour_cos",
+    "weekday",
+    "temp_above_thr"
+  ],
+  "seq_channels": [
+    "temperature",
+    "humidity",
+    "co2",
+    "motion",
+    "empty_streak",
+    "temp_above_thr",
+    "hour_sin",
+    "hour_cos"
+  ],
+  "split": {
+    "n_train": 20752,
+    "n_val": 4712,
+    "n_test": 6412
+  },
+  "positive_rate": 0.2491,
+  "baselines": {
+    "n_train": 20752,
+    "n_val": 4712,
+    "n_test": 6412,
+    "positive_rate_train": 0.1495,
+    "positive_rate_test": 0.2491,
+    "baselines": {
+      "persistence": {
+        "threshold": 0.5,
+        "waste": {
+          "accuracy": 0.9456,
+          "precision": 0.9921,
+          "recall": 0.7877,
+          "f1": 0.8782,
+          "auc": 0.8928,
+          "pr_auc": 0.8344
+        },
+        "anticipation": {
+          "episodes": 36,
+          "lead_mean_min": 0.0,
+          "lead_median_min": 0.0,
+          "anticipated_pct": 0.0
+        },
+        "waste_onset": {
+          "accuracy": 0.9341,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "auc": 0.5,
+          "pr_auc": 0.0659,
+          "n": 5144
+        },
+        "temp_mae": 0.9608
+      },
+      "logistic_regression": {
+        "threshold": 0.83,
+        "waste": {
+          "accuracy": 0.9623,
+          "precision": 0.9927,
+          "recall": 0.8547,
+          "f1": 0.9186,
+          "auc": 0.993,
+          "pr_auc": 0.9833
+        },
+        "anticipation": {
+          "episodes": 36,
+          "lead_mean_min": 14.4,
+          "lead_median_min": 5.0,
+          "anticipated_pct": 75.0
+        },
+        "waste_onset": {
+          "accuracy": 0.9549,
+          "precision": 1.0,
+          "recall": 0.3156,
+          "f1": 0.4798,
+          "auc": 0.9691,
+          "pr_auc": 0.7683,
+          "n": 5144
+        },
+        "temp_mae": 0.633
+      },
+      "random_forest": {
+        "threshold": 0.74,
+        "waste": {
+          "accuracy": 0.9565,
+          "precision": 0.9755,
+          "recall": 0.8466,
+          "f1": 0.9065,
+          "auc": 0.9959,
+          "pr_auc": 0.9887
+        },
+        "anticipation": {
+          "episodes": 36,
+          "lead_mean_min": 17.5,
+          "lead_median_min": 5.0,
+          "anticipated_pct": 75.0
+        },
+        "waste_onset": {
+          "accuracy": 0.9545,
+          "precision": 0.8221,
+          "recall": 0.3953,
+          "f1": 0.5339,
+          "auc": 0.983,
+          "pr_auc": 0.8128,
+          "n": 5144
+        },
+        "temp_mae": 0.4468
+      }
+    }
+  },
+  "multitask": {
+    "threshold": 0.68,
+    "waste": {
+      "accuracy": 0.9565,
+      "precision": 0.9727,
+      "recall": 0.8491,
+      "f1": 0.9067,
+      "auc": 0.9958,
+      "pr_auc": 0.9883
+    },
+    "anticipation": {
+      "episodes": 36,
+      "lead_mean_min": 18.1,
+      "lead_median_min": 5.0,
+      "anticipated_pct": 75.0
+    },
+    "waste_onset": {
+      "accuracy": 0.9551,
+      "precision": 0.8068,
+      "recall": 0.4189,
+      "f1": 0.5515,
+      "auc": 0.9831,
+      "pr_auc": 0.8066,
+      "n": 5144
+    },
+    "temp_mae": 0.4482,
+    "occ_mae": 0.0679,
+    "n_train": 20752,
+    "n_val": 4712,
+    "n_test": 6412,
+    "model": "rf_multitask_v2"
+  },
+  "deep": {
+    "threshold": 0.89,
+    "waste": {
+      "accuracy": 0.9649,
+      "precision": 0.949,
+      "recall": 0.908,
+      "f1": 0.928,
+      "auc": 0.9927,
+      "pr_auc": 0.9808
+    },
+    "anticipation": {
+      "episodes": 36,
+      "lead_mean_min": 27.8,
+      "lead_median_min": 5.0,
+      "anticipated_pct": 75.0
+    },
+    "waste_onset": {
+      "accuracy": 0.9605,
+      "precision": 0.75,
+      "recall": 0.6018,
+      "f1": 0.6678,
+      "auc": 0.9713,
+      "pr_auc": 0.7498,
+      "n": 5144
+    },
+    "temp_mae": 0.5844,
+    "occ_mae": 0.0837,
+    "n_train": 20752,
+    "n_val": 4712,
+    "n_test": 6412,
+    "model": "gru_multitask_v1",
+    "best_epoch": 14,
+    "epochs_run": 22,
+    "val_onset_pr_auc": 0.75577,
+    "params": 43651,
+    "hidden_size": 64,
+    "num_layers": 2,
+    "loss_weights": {
+      "waste": 1.0,
+      "temp": 0.35,
+      "occ": 0.25
+    }
+  },
+  "deep_error": null,
+  "comparison": {
+    "persistence": {
+      "threshold": 0.5,
+      "waste": {
+        "accuracy": 0.9456,
+        "precision": 0.9921,
+        "recall": 0.7877,
+        "f1": 0.8782,
+        "auc": 0.8928,
+        "pr_auc": 0.8344
+      },
+      "anticipation": {
+        "episodes": 36,
+        "lead_mean_min": 0.0,
+        "lead_median_min": 0.0,
+        "anticipated_pct": 0.0
+      },
+      "waste_onset": {
+        "accuracy": 0.9341,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "auc": 0.5,
+        "pr_auc": 0.0659,
+        "n": 5144
+      },
+      "temp_mae": 0.9608
+    },
+    "logistic_regression": {
+      "threshold": 0.83,
+      "waste": {
+        "accuracy": 0.9623,
+        "precision": 0.9927,
+        "recall": 0.8547,
+        "f1": 0.9186,
+        "auc": 0.993,
+        "pr_auc": 0.9833
+      },
+      "anticipation": {
+        "episodes": 36,
+        "lead_mean_min": 14.4,
+        "lead_median_min": 5.0,
+        "anticipated_pct": 75.0
+      },
+      "waste_onset": {
+        "accuracy": 0.9549,
+        "precision": 1.0,
+        "recall": 0.3156,
+        "f1": 0.4798,
+        "auc": 0.9691,
+        "pr_auc": 0.7683,
+        "n": 5144
+      },
+      "temp_mae": 0.633
+    },
+    "random_forest": {
+      "threshold": 0.74,
+      "waste": {
+        "accuracy": 0.9565,
+        "precision": 0.9755,
+        "recall": 0.8466,
+        "f1": 0.9065,
+        "auc": 0.9959,
+        "pr_auc": 0.9887
+      },
+      "anticipation": {
+        "episodes": 36,
+        "lead_mean_min": 17.5,
+        "lead_median_min": 5.0,
+        "anticipated_pct": 75.0
+      },
+      "waste_onset": {
+        "accuracy": 0.9545,
+        "precision": 0.8221,
+        "recall": 0.3953,
+        "f1": 0.5339,
+        "auc": 0.983,
+        "pr_auc": 0.8128,
+        "n": 5144
+      },
+      "temp_mae": 0.4468
+    },
+    "rf_multitask": {
+      "threshold": 0.68,
+      "waste": {
+        "accuracy": 0.9565,
+        "precision": 0.9727,
+        "recall": 0.8491,
+        "f1": 0.9067,
+        "auc": 0.9958,
+        "pr_auc": 0.9883
+      },
+      "anticipation": {
+        "episodes": 36,
+        "lead_mean_min": 18.1,
+        "lead_median_min": 5.0,
+        "anticipated_pct": 75.0
+      },
+      "waste_onset": {
+        "accuracy": 0.9551,
+        "precision": 0.8068,
+        "recall": 0.4189,
+        "f1": 0.5515,
+        "auc": 0.9831,
+        "pr_auc": 0.8066,
+        "n": 5144
+      },
+      "temp_mae": 0.4482,
+      "occ_mae": 0.0679,
+      "n_train": 20752,
+      "n_val": 4712,
+      "n_test": 6412,
+      "model": "rf_multitask_v2"
+    },
+    "gru_multitask": {
+      "threshold": 0.89,
+      "waste": {
+        "accuracy": 0.9649,
+        "precision": 0.949,
+        "recall": 0.908,
+        "f1": 0.928,
+        "auc": 0.9927,
+        "pr_auc": 0.9808
+      },
+      "anticipation": {
+        "episodes": 36,
+        "lead_mean_min": 27.8,
+        "lead_median_min": 5.0,
+        "anticipated_pct": 75.0
+      },
+      "waste_onset": {
+        "accuracy": 0.9605,
+        "precision": 0.75,
+        "recall": 0.6018,
+        "f1": 0.6678,
+        "auc": 0.9713,
+        "pr_auc": 0.7498,
+        "n": 5144
+      },
+      "temp_mae": 0.5844,
+      "occ_mae": 0.0837,
+      "n_train": 20752,
+      "n_val": 4712,
+      "n_test": 6412,
+      "model": "gru_multitask_v1",
+      "best_epoch": 14,
+      "epochs_run": 22,
+      "val_onset_pr_auc": 0.75577,
+      "params": 43651,
+      "hidden_size": 64,
+      "num_layers": 2,
+      "loss_weights": {
+        "waste": 1.0,
+        "temp": 0.35,
+        "occ": 0.25
+      }
+    }
+  }
+}

@@ -4,31 +4,156 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Capteurs - {{ room.name }}</title>
-    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}">
+    <title>Capteurs · {{ room.name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_energy.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}?v=3">
+    <style>
+        body.energy-body.room-detail-page { font-family: inherit; }
+        .room-detail-page .room-detail-main .container {
+            max-width: none; padding: 0; margin: 0;
+        }
+        .room-detail-page .section-title {
+            margin-top: 0.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .room-detail-page .occupancy-panel {
+            margin-bottom: 1.25rem;
+            padding: 1.15rem 1.3rem;
+            border-left: 4px solid #0d9488;
+        }
+        .room-detail-page .occupancy-panel h3 {
+            margin: 0 0 0.45rem;
+            font-size: 1.05rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .room-detail-page .occupancy-panel p {
+            margin: 0 0 0.75rem;
+            color: #475569;
+            font-size: 0.9rem;
+        }
+        .room-detail-page .occupancy-empty {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            color: #475569;
+            font-size: 0.92rem;
+            margin: 0;
+        }
+        .room-detail-page .occupancy-empty i {
+            color: #0d9488;
+            margin-top: 2px;
+        }
+        .room-detail-page .occupancy-chips {
+            display: flex; flex-wrap: wrap; gap: 0.4rem;
+        }
+        .room-detail-page .occupancy-chip {
+            background: #ecfdf5; color: #065f46;
+            border: 1px solid #a7f3d0; border-radius: 999px;
+            padding: 0.2rem 0.65rem; font-size: 0.8rem;
+        }
+        .room-detail-page .sensor-full-card {
+            border-top: 3px solid #2563eb;
+        }
+        .room-detail-page .sensor-status {
+            text-transform: none !important;
+        }
+        .room-detail-page .ml-analysis-box:empty,
+        .room-detail-page .ml-badge-unavailable {
+            opacity: 0.75;
+            font-size: 12px;
+        }
+        .room-detail-page .status-label-fr::first-letter {
+            text-transform: uppercase;
+        }
+    </style>
 </head>
-<body>
+<body class="energy-body room-detail-page">
 
-    <div class="topbar">
-        <h1>Capteurs - {{ room.name }}</h1>
-        <a href="{% url 'accounts:operator_logout' %}">Déconnexion</a>
-    </div>
+    {% include "building/includes/operator_nav.html" with nav_active="room" nav_building_id=building.id %}
 
-    <div class="container">
+    <section class="op-context" aria-label="Contexte de navigation">
+        <div class="op-context__inner">
+            <nav class="op-context__path" aria-label="Fil d'Ariane">
+                <a href="{% url 'building:operator_buildings' %}">Bâtiments</a>
+                <span class="op-context__sep" aria-hidden="true">›</span>
+                <a href="{% url 'building:operator_floors' building.id %}">{{ building.name }}</a>
+                <span class="op-context__sep" aria-hidden="true">›</span>
+                <a href="{% url 'building:operator_rooms' floor.id %}">Étage {{ floor.number }}</a>
+                <span class="op-context__sep" aria-hidden="true">›</span>
+                <span class="is-current">{{ room.name }}</span>
+            </nav>
+            <div class="op-context__actions">
+                <a class="op-context__btn" href="{% url 'building:operator_rooms' floor.id %}">
+                    <i class="fa-solid fa-door-open"></i> Pièces
+                </a>
+                <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
+                    <i class="fa-solid fa-bolt"></i> Énergie
+                </a>
+                <a class="op-context__btn" href="{% url 'building:operator_trust' %}?building_id={{ building.id }}">
+                    <i class="fa-solid fa-heart-pulse"></i> Fiabilité
+                </a>
+            </div>
+        </div>
+    </section>
 
-        <div class="breadcrumb">
-            <a href="{% url 'building:operator_buildings' %}">Buildings</a> ›
-            <a href="{% url 'building:operator_floors' building.id %}">Floors</a> ›
-            <a href="{% url 'building:operator_rooms' floor.id %}">Rooms</a> ›
-            <span>{{ room.name }}</span>
+    <main class="energy-main container-xl room-detail-main">
+        <header class="energy-header fade-in">
+            <div class="energy-header__text">
+                <h1>Capteurs · {{ room.name }}</h1>
+                <p>{{ building.name }} — étage {{ floor.number }} · supervision temps réel</p>
+            </div>
+            <div class="energy-header__actions">
+                <span class="live-badge">
+                    <span class="live-badge__dot"></span> Temps réel · 3s
+                </span>
+                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_rooms' floor.id %}">
+                    <i class="fa-solid fa-arrow-left"></i> Retour pièces
+                </a>
+            </div>
+        </header>
+
+        <div class="container">
+
+        <div class="glass-card occupancy-panel">
+            <h3><i class="fa-solid fa-user-clock" aria-hidden="true"></i> Occupation (axe 2)</h3>
+            {% if occupancy.available %}
+                <p>
+                    Profil empirique jour × heure —
+                    <strong>{{ occupancy.n_observations }}</strong> observations motion.
+                    Présence anormale si taux historique &lt; {{ occupancy.abnormal_rate|floatformat:0 }}%
+                    (min. {{ occupancy.min_samples }} échantillons / créneau).
+                </p>
+                {% if occupancy.top_slots %}
+                <div class="occupancy-chips">
+                    {% for s in occupancy.top_slots %}
+                    <span class="occupancy-chip">
+                        {{ s.day }} {{ s.hour }}h · {{ s.rate|floatformat:0 }}% (n={{ s.n }})
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% else %}
+                <p class="occupancy-empty">
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    <span>
+                        {% if occupancy.message %}{{ occupancy.message }}{% else %}Aucun profil d'occupation pour cette pièce.{% endif %}
+                        Les alertes de présence anormale s'activeront une fois l'historique motion suffisant.
+                    </span>
+                </p>
+            {% endif %}
         </div>
 
         <div class="section-title">
             <h2>Capteurs de la pièce</h2>
-            <span class="live-indicator">
-                <span class="live-indicator__dot"></span>
-                Temps réel · 3s
-            </span>
         </div>
 
         <div id="sensor-cards" class="grid">
@@ -42,15 +167,28 @@
                         </div>
 
                         <p class="meta">
-                            <strong>Status :</strong>
+                            <strong>Statut :</strong>
                             <span class="sensor-status {% if item.sensor.status == 'active' %}status-active{% else %}status-inactive{% endif %}">
-                                {{ item.sensor.status }}
+                                {% if item.sensor.status == 'active' %}Actif{% elif item.sensor.status == 'inactive' %}Inactif{% else %}{{ item.sensor.status }}{% endif %}
                             </span>
                         </p>
 
                         <p class="meta" id="sensor-freshness-{{ item.sensor.sensor_code }}">
                             <strong>État communication :</strong>
                             <span>Aucune donnée reçue</span>
+                        </p>
+
+                        <p class="meta" id="sensor-trust-{{ item.sensor.sensor_code }}">
+                            <strong>Fiabilité :</strong>
+                            {% if item.trust.trust_available %}
+                                <span class="trust-badge trust-{{ item.trust.trust_status }}"
+                                      title="{{ item.trust.trust_reasons|join:', ' }}">
+                                    {{ item.trust.trust_status_label }}
+                                    ({{ item.trust.trust_score }}/100)
+                                </span>
+                            {% else %}
+                                <span class="trust-badge trust-unknown">Non évalué</span>
+                            {% endif %}
                         </p>
 
                         <div class="live-value-wrapper">
@@ -95,15 +233,7 @@
                                             Score : {{ item.ml_result.score|floatformat:4 }}
                                         </div>
                                     {% endif %}
-                                {% else %}
-                                    <strong>Analyse avancée :</strong>
-                                    <span class="ml-badge ml-badge-unavailable">
-                                        Non disponible
-                                    </span>
                                 {% endif %}
-                            {% else %}
-                                <strong>Analyse avancée :</strong>
-                                non appliquée à ce type de capteur.
                             {% endif %}
                         </div>
 
@@ -166,10 +296,14 @@
                         <div class="alert-header">
                             <strong>{{ alert.sensor.sensor_code }}</strong>
                             <span class="alert-badge">{{ alert.severity }}</span>
+                            {% if alert.category %}
+                                <span class="alert-badge">{{ alert.category }}</span>
+                            {% endif %}
+                            <span class="alert-badge">{{ alert.status }}</span>
                         </div>
 
                         <p class="alert-message">
-                            {{ alert.message }}
+                            {% if alert.agent_name %}[{{ alert.agent_name }}] {% endif %}{{ alert.message }}
                         </p>
 
                         <p class="alert-meta">
@@ -177,10 +311,12 @@
                         </p>
 
                         <p class="alert-meta">
-                            {% if alert.handled_by %}
+                            {% if alert.status == "resolved" %}
+                                ✅ Résolue{% if alert.handled_by %} par {{ alert.handled_by.username }}{% endif %}
+                            {% elif alert.handled_by %}
                                 ✅ Traité par {{ alert.handled_by.username }}
                             {% else %}
-                                ❌ Non traité
+                                ❌ Ouverte
                             {% endif %}
                         </p>
                     </div>
@@ -193,6 +329,7 @@
         {% endif %}
 
     </div>
+    </main>
 
     <div id="forecast-modal" class="forecast-modal hidden">
         <div class="forecast-modal-content">
@@ -252,7 +389,8 @@
         }
 
         function updateStatusElement(statusElement, status) {
-            statusElement.textContent = status;
+            const labels = { active: "Actif", inactive: "Inactif" };
+            statusElement.textContent = labels[status] || status || "—";
             statusElement.classList.remove("status-active", "status-inactive");
 
             if (status === "active") {
@@ -262,18 +400,30 @@
             }
         }
 
+        function buildTrustBadge(sensor) {
+            if (!sensor.trust_available) {
+                return `
+                    <strong>Fiabilité :</strong>
+                    <span class="trust-badge trust-unknown">Non évalué</span>
+                `;
+            }
+
+            const reasons = (sensor.trust_reasons || []).join(", ");
+            return `
+                <strong>Fiabilité :</strong>
+                <span class="trust-badge trust-${sensor.trust_status}" title="${reasons}">
+                    ${sensor.trust_status_label} (${sensor.trust_score}/100)
+                </span>
+            `;
+        }
+
         function buildMlBadge(sensor) {
             if (!ML_SENSOR_TYPES.includes(sensor.sensor_type)) {
                 return "";
             }
 
             if (!sensor.ml_available) {
-                return `
-                    <span class="ml-badge ml-badge-unavailable"
-                          title="Analyse avancée non disponible">
-                        Analyse indisponible
-                    </span>
-                `;
+                return "";
             }
 
             if (sensor.ml_is_anomaly) {
@@ -295,19 +445,11 @@
 
         function buildMlBox(sensor) {
             if (!ML_SENSOR_TYPES.includes(sensor.sensor_type)) {
-                return `
-                    <strong>Analyse avancée :</strong>
-                    non appliquée à ce type de capteur.
-                `;
+                return "";
             }
 
             if (!sensor.ml_available) {
-                return `
-                    <strong>Analyse avancée :</strong>
-                    <span class="ml-badge ml-badge-unavailable">
-                        Non disponible
-                    </span>
-                `;
+                return "";
             }
 
             const scoreHtml = sensor.ml_score !== null && sensor.ml_score !== undefined
@@ -337,6 +479,7 @@
                         const valueElement = document.getElementById(`sensor-value-${sensor.sensor_code}`);
                         const timestampElement = document.getElementById(`sensor-timestamp-${sensor.sensor_code}`);
                         const freshnessElement = document.getElementById(`sensor-freshness-${sensor.sensor_code}`);
+                        const trustElement = document.getElementById(`sensor-trust-${sensor.sensor_code}`);
                         const cardElement = document.getElementById(`sensor-card-${sensor.sensor_code}`);
                         const mlBadgeElement = document.getElementById(`ml-badge-${sensor.sensor_code}`);
                         const mlBoxElement = document.getElementById(`ml-box-${sensor.sensor_code}`);
@@ -350,6 +493,10 @@
                         valueElement.textContent = formatSensorValue(sensor);
                         timestampElement.textContent = formatTimestamp(sensor.timestamp);
                         freshnessElement.innerHTML = `<strong>État communication :</strong> ${formatFreshness(sensor)}`;
+
+                        if (trustElement) {
+                            trustElement.innerHTML = buildTrustBadge(sensor);
+                        }
 
                         if (statusElement) {
                             updateStatusElement(statusElement, sensor.status);
@@ -579,6 +726,7 @@
         fetchRoomData();
         setInterval(fetchRoomData, 3000);
     </script>
+    <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
 
 </body>
 </html>

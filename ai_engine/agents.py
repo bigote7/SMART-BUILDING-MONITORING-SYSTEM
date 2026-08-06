@@ -1,8 +1,14 @@
 # ai_engine/agents.py
-from django.utils import timezone
-from datetime import timedelta
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from django.utils import timezone
+
+from .energy_logic import (
+    get_latest_temperature,
+    has_open_energy_alert,
+    has_recent_energy_alert,
+    is_room_empty_long_enough,
+)
 from .rules import (
     TEMP_MAX, TEMP_MIN,
     HUMIDITY_MIN, HUMIDITY_MAX,
@@ -10,7 +16,8 @@ from .rules import (
     NIGHT_START_HOUR, NIGHT_END_HOUR,
     LIGHT_MIN, LIGHT_MAX,
     WATER_FLOW_MAX, WATER_LEAK_THRESHOLD,
-    NO_MOTION_THRESHOLD, TEMP_ENERGY_THRESHOLD
+    NO_MOTION_THRESHOLD,
+    TEMP_ENERGY_THRESHOLD,
 )
 
 
@@ -76,25 +83,39 @@ class AirQualityAgent:
 
 
 # =========================
-# Security Agent
+# Security Agent (axe 2 — occupation contextualisée)
 # =========================
 class SecurityAgent:
     def evaluate(self, sensor, value):
         if sensor.sensor_type != "motion":
             return None
 
-        current_hour = datetime.now().hour
-        is_night = current_hour >= NIGHT_START_HOUR or current_hour < NIGHT_END_HOUR
+        # Profil par pièce + repli nuit + Trust + anti-spam
+        try:
+            from ml_engine.occupancy_service import evaluate_security_presence
 
-        if is_night and int(value) == 1:
+            result = evaluate_security_presence(sensor, value)
+            if result is None:
+                return None
+            # Agent dict standard (sans champs internes si non utiles)
             return {
-                "agent": "SecurityAgent",
-                "severity": "high",
-                "message": "Mouvement détecté la nuit",
-                "sensor": sensor
+                "agent": result["agent"],
+                "severity": result["severity"],
+                "message": result["message"],
+                "sensor": result["sensor"],
             }
-
-        return None
+        except Exception:
+            # Repli ultime : règle horaire fixe legacy
+            current_hour = datetime.now().hour
+            is_night = current_hour >= NIGHT_START_HOUR or current_hour < NIGHT_END_HOUR
+            if is_night and int(value) == 1:
+                return {
+                    "agent": "SecurityAgent",
+                    "severity": "high",
+                    "message": "Mouvement détecté la nuit",
+                    "sensor": sensor,
+                }
+            return None
 
 
 # =========================
@@ -179,39 +200,44 @@ class EnergyAgent:
     def evaluate(self, sensor, value):
         """
         Logique :
-        - si aucune présence (motion = 0)
-        - ET température élevée
-        → gaspillage énergétique (clim active inutilement)
+        - pièce vide depuis >= NO_MOTION_THRESHOLD
+        - ET température > TEMP_ENERGY_THRESHOLD
+        → gaspillage énergétique (clim / chauffage inutile)
+        Déclenché sur motion ou temperature.
         """
-
-        # on ne traite que les capteurs de mouvement
-        if sensor.sensor_type != "motion":
+        if sensor.sensor_type not in ("motion", "temperature"):
             return None
 
-        # si pas de mouvement
-        if int(value) == 0:
-            room = sensor.room
+        # Présence détectée maintenant → pas de gaspillage
+        if sensor.sensor_type == "motion" and int(value) == 1:
+            return None
 
-            # récupérer dernière température de la pièce
-            temp_sensor = room.sensors.filter(sensor_type="temperature").first()
+        room = sensor.room
 
-            if not temp_sensor:
-                return None
+        if not is_room_empty_long_enough(room):
+            return None
 
-            latest_temp_data = temp_sensor.data.order_by("-timestamp").first()
+        if sensor.sensor_type == "temperature":
+            temp_value = value
+        else:
+            temp_value = get_latest_temperature(room)
 
-            if not latest_temp_data:
-                return None
+        if temp_value is None or temp_value <= TEMP_ENERGY_THRESHOLD:
+            return None
 
-            temp_value = latest_temp_data.normalized_value
+        if has_open_energy_alert(room):
+            return None
 
-            # condition gaspillage
-            if temp_value > TEMP_ENERGY_THRESHOLD:
-                return {
-                    "agent": "EnergyAgent",
-                    "severity": "medium",
-                    "message": f"Gaspillage énergétique : {temp_value}°C sans présence",
-                    "sensor": sensor
-                }
+        # Anti-spam : la pièce ne peut pas refroidir plus vite que le cooldown.
+        if has_recent_energy_alert(room, agent_name="EnergyAgent"):
+            return None
 
-        return None
+        return {
+            "agent": "EnergyAgent",
+            "severity": "medium",
+            "message": (
+                f"Gaspillage énergétique : {temp_value}°C "
+                f"sans présence depuis {NO_MOTION_THRESHOLD}s"
+            ),
+            "sensor": sensor,
+        }

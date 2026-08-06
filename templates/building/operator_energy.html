@@ -1,0 +1,357 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Énergie · Smart Building</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_energy.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
+</head>
+<body class="energy-body">
+
+    <!-- Skeleton -->
+    <div id="energy-skeleton" class="energy-skeleton" aria-hidden="true">
+        <div class="skeleton-bar"></div>
+        <div class="container py-4">
+            <div class="row g-3 mb-4">
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+            </div>
+            <div class="skeleton-block"></div>
+        </div>
+    </div>
+
+    <div id="energy-app" class="energy-app is-loading">
+        {% include "building/includes/operator_nav.html" with nav_active="energy" nav_building_id=selected_building_id %}
+
+        <section class="op-context" aria-label="Contexte de navigation">
+            <div class="op-context__inner">
+                <nav class="op-context__path" aria-label="Fil d'Ariane">
+                    <a href="{% url 'building:operator_buildings' %}">Bâtiments</a>
+                    <span class="op-context__sep" aria-hidden="true">›</span>
+                    <span class="is-current">Énergie{% if selected_building %} · {{ selected_building.name }}{% endif %}</span>
+                </nav>
+                <div class="op-context__actions">
+                    <a class="op-context__btn" href="{% url 'building:operator_buildings' %}">
+                        <i class="fa-solid fa-city"></i> Tous les bâtiments
+                    </a>
+                    <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_trust' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_trust' %}{% endif %}">
+                        <i class="fa-solid fa-heart-pulse"></i> Fiabilité
+                    </a>
+                    {% if selected_building_id %}
+                    <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_floors' selected_building_id %}">
+                        <i class="fa-solid fa-layer-group"></i> Étages
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <main class="energy-main container-xl">
+
+            <!-- Header -->
+            <header class="energy-header fade-in">
+                <div class="energy-header__text">
+                    <h1>Vue énergétique</h1>
+                    <p>
+                        Détection (règles) + anticipation ML (~2 h) du gaspillage
+                        (pièce vide + T élevée). Les prédictions sont masquées si
+                        Trust temp/motion est suspect ou hors service.
+                        {% if overview.rules.temp_energy_threshold %}
+                            Seuils règles : T &gt; {{ overview.rules.temp_energy_threshold }}°C,
+                            absence ≥ {{ overview.rules.no_motion_threshold_seconds }} s.
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="energy-header__actions">
+                    <span class="live-badge" title="Données temps réel">
+                        <span class="live-badge__dot" aria-hidden="true"></span>
+                        Données Live
+                    </span>
+                    <span class="update-time" id="update-time" aria-live="polite">
+                        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                        <span>—</span>
+                    </span>
+                    <button type="button" class="btn-energy btn-energy--ghost" id="btn-refresh" aria-label="Rafraîchir la page">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> Rafraîchir
+                    </button>
+                    <button type="button" class="btn-energy btn-energy--primary" id="btn-export" aria-label="Exporter CSV">
+                        <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
+                    </button>
+                </div>
+            </header>
+
+            <!-- Filters -->
+            <section class="energy-filters glass-card slide-up" aria-label="Filtres">
+                <form method="get" id="building-filter-form" class="energy-filters__server">
+                    <div class="filter-field">
+                        <label for="building_id"><i class="fa-solid fa-building" aria-hidden="true"></i> Bâtiment</label>
+                        <select name="building_id" id="building_id" class="form-select energy-select" onchange="this.form.submit()">
+                            <option value="">Tous mes bâtiments</option>
+                            {% for building in buildings %}
+                                <option value="{{ building.id }}" {% if selected_building_id == building.id %}selected{% endif %}>
+                                    {{ building.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+                <div class="energy-filters__client">
+                    <div class="filter-field">
+                        <label for="filter-floor"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Étage</label>
+                        <select id="filter-floor" class="form-select energy-select" aria-label="Filtrer par étage">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-severity"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Sévérité</label>
+                        <select id="filter-severity" class="form-select energy-select" aria-label="Filtrer par sévérité">
+                            <option value="">Toutes</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                    <div class="filter-field filter-field--grow">
+                        <label for="filter-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Recherche</label>
+                        <input type="search" id="filter-search" class="form-control energy-input" placeholder="Pièce, bâtiment…" aria-label="Recherche instantanée">
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-temp-min"><i class="fa-solid fa-temperature-low" aria-hidden="true"></i> T° min</label>
+                        <input type="number" id="filter-temp-min" class="form-control energy-input" step="0.1" placeholder="—" aria-label="Température minimum">
+                    </div>
+                    <div class="filter-field">
+                        <label for="filter-temp-max"><i class="fa-solid fa-temperature-high" aria-hidden="true"></i> T° max</label>
+                        <input type="number" id="filter-temp-max" class="form-control energy-input" step="0.1" placeholder="—" aria-label="Température maximum">
+                    </div>
+                    <div class="filter-field filter-field--checks">
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-open-only">
+                            <span>Alertes ouvertes</span>
+                        </label>
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-all-rooms">
+                            <span>Toutes les pièces</span>
+                        </label>
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-predicted" checked>
+                            <span>Risque anticipé (2 h)</span>
+                        </label>
+                        <label class="energy-check">
+                            <input type="checkbox" id="filter-trust-ok" checked>
+                            <span>Masquer Trust suspect</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            {% if overview.anticipation.model_available %}
+            <section class="glass-card slide-up model-card" aria-labelledby="model-card-title">
+                <div class="model-card__head">
+                    <div class="model-card__id">
+                        <h2 id="model-card-title">
+                            <i class="fa-solid fa-brain" aria-hidden="true"></i>
+                            {{ overview.anticipation.champion_label|default:overview.anticipation.method }}
+                        </h2>
+                        <p class="model-card__sub">
+                            Fenêtre observée {{ overview.anticipation.window_minutes }} min →
+                            horizon {{ overview.anticipation.horizon_minutes }} min
+                            {% if overview.anticipation.threshold %}
+                                · seuil de décision {{ overview.anticipation.threshold }}
+                            {% endif %}
+                            · {{ overview.kpis.predicted_waste|default:0 }} pièce(s) à risque prévu
+                            {% if overview.kpis.trust_blocked %}
+                                · <span class="model-card__warn">{{ overview.kpis.trust_blocked }} masquée(s) par le filtre Trust</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="model-card__actions">
+                        <button type="button" class="btn-energy btn-energy--soft" id="btn-model-compare"
+                                aria-expanded="false" aria-controls="model-compare">
+                            <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Comparer aux baselines
+                        </button>
+                        <a class="btn-energy btn-energy--soft" href="{% url 'building:operator_trust' %}{% if selected_building_id %}?building_id={{ selected_building_id }}{% endif %}">
+                            <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Fiabilité
+                        </a>
+                    </div>
+                </div>
+
+                {% if overview.anticipation.metrics %}
+                <dl class="model-metrics">
+                    <div class="model-metric">
+                        <dt>F1 global</dt>
+                        <dd>{{ overview.anticipation.metrics.f1|default:"—" }}</dd>
+                    </div>
+                    <div class="model-metric model-metric--key">
+                        <dt>F1 débuts d’épisode<span title="Cas où la pièce n’est pas encore en gaspillage : c’est là que l’anticipation a de la valeur.">&nbsp;<i class="fa-regular fa-circle-question"></i></span></dt>
+                        <dd>{{ overview.anticipation.metrics.f1_onset|default:"—" }}</dd>
+                    </div>
+                    <div class="model-metric model-metric--key">
+                        <dt>Délai d’anticipation</dt>
+                        <dd>{{ overview.anticipation.metrics.lead_mean_min|default:"—" }} min</dd>
+                    </div>
+                    <div class="model-metric">
+                        <dt>Épisodes anticipés</dt>
+                        <dd>{{ overview.anticipation.metrics.anticipated_pct|default:"—" }} %</dd>
+                    </div>
+                    <div class="model-metric">
+                        <dt>MAE température</dt>
+                        <dd>{{ overview.anticipation.metrics.temp_mae|default:"—" }} °C</dd>
+                    </div>
+                    <div class="model-metric">
+                        <dt>MAE occupation</dt>
+                        <dd>{{ overview.anticipation.metrics.occ_mae|default:"—" }}</dd>
+                    </div>
+                </dl>
+                {% endif %}
+
+                <div class="model-compare" id="model-compare" hidden></div>
+            </section>
+            {% else %}
+            <section class="glass-card slide-up model-card model-card--empty" aria-label="Anticipation ML">
+                <p>
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    Modèle d’anticipation non chargé — lancer
+                    <code>py -3.11 manage.py train_energy_waste</code>
+                </p>
+            </section>
+            {% endif %}
+
+            <!-- KPI -->
+            <section class="kpi-row" aria-label="Indicateurs clés">
+                <article class="kpi-premium glass-card fade-in" data-kpi="open_alerts">
+                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-bell" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Alertes ouvertes</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.open_alerts }}">0</p>
+                        <p class="kpi-premium__delta" id="delta-open">—</p>
+                        <div class="kpi-progress"><span id="progress-open"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in" data-kpi="rooms_at_risk">
+                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-door-open" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Pièces à risque</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.rooms_at_risk }}">0</p>
+                        <p class="kpi-premium__delta" id="delta-risk">—</p>
+                        <div class="kpi-progress"><span id="progress-risk"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in" data-kpi="predicted_waste">
+                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#7c3aed,#2563eb)"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Risque anticipé</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.predicted_waste|default:0 }}">0</p>
+                        <p class="kpi-premium__delta" id="delta-pred">Horizon 2 h</p>
+                        <div class="kpi-progress"><span id="progress-pred" style="width:{{ overview.kpis.predicted_waste|default:0 }}%;background:#7c3aed"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in" data-kpi="alerts_24h">
+                    <div class="kpi-premium__icon kpi-premium__icon--primary"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Alertes 24 h</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.alerts_24h }}">0</p>
+                        <p class="kpi-premium__delta" id="delta-24h">—</p>
+                        <div class="kpi-progress"><span id="progress-24h"></span></div>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in" data-kpi="alerts_7d">
+                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Alertes 7 jours</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.alerts_7d }}">0</p>
+                        <p class="kpi-premium__delta" id="delta-7d">—</p>
+                        <div class="kpi-progress"><span id="progress-7d"></span></div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Building state + view toggle -->
+            <section class="energy-status-row">
+                <article class="glass-card building-state slide-up">
+                    <div class="building-state__info">
+                        <h2><i class="fa-solid fa-leaf" aria-hidden="true"></i> État du bâtiment</h2>
+                        <div class="building-state__stats">
+                            <div><span id="stat-buildings">{{ buildings|length }}</span><small>Bâtiments</small></div>
+                            <div><span id="stat-rooms">{{ overview.kpis.rooms_at_risk }}</span><small>Pièces à risque</small></div>
+                            <div><span id="stat-normal">—</span><small>Pièces normales*</small></div>
+                            <div><span id="stat-critical">{{ overview.kpis.open_alerts }}</span><small>Critiques (open)</small></div>
+                        </div>
+                        <p class="building-state__hint">* Les pièces normales nécessitent l’inventaire complet — score basé sur les risques détectés.</p>
+                    </div>
+                    <div class="building-state__gauge" aria-label="Score énergétique">
+                        <svg viewBox="0 0 120 120" class="gauge-svg">
+                            <circle class="gauge-bg" cx="60" cy="60" r="52"></circle>
+                            <circle class="gauge-fg" id="gauge-fg" cx="60" cy="60" r="52"></circle>
+                        </svg>
+                        <div class="gauge-label">
+                            <strong id="energy-score">100</strong>
+                            <small>Score</small>
+                        </div>
+                    </div>
+                </article>
+
+                <div class="view-toggle glass-card" role="tablist" aria-label="Mode d'affichage">
+                    <button type="button" class="view-toggle__btn is-active" data-view="cards" role="tab" aria-selected="true">
+                        <i class="fa-solid fa-grip" aria-hidden="true"></i> Cartes
+                    </button>
+                    <button type="button" class="view-toggle__btn" data-view="plan" role="tab" aria-selected="false">
+                        <i class="fa-solid fa-map" aria-hidden="true"></i> Plan
+                    </button>
+                    <button type="button" class="view-toggle__btn" data-view="heatmap" role="tab" aria-selected="false">
+                        <i class="fa-solid fa-table-cells" aria-hidden="true"></i> Heatmap
+                    </button>
+                </div>
+            </section>
+
+            <!-- Rooms -->
+            <section class="energy-section" aria-labelledby="rooms-title">
+                <div class="section-head">
+                    <h2 id="rooms-title"><i class="fa-solid fa-door-closed" aria-hidden="true"></i> Pièces à risque</h2>
+                    <span class="section-count" id="rooms-count">0</span>
+                </div>
+
+                <div id="rooms-empty" class="empty-state glass-card" hidden>
+                    <div class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-leaf"></i></div>
+                    <h3>Aucune pièce à risque</h3>
+                    <p>Tout est sous contrôle. Aucun gaspillage détecté selon les règles actuelles.</p>
+                    <button type="button" class="btn-energy btn-energy--primary" id="btn-refresh-empty">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser
+                    </button>
+                </div>
+
+                <div id="rooms-cards" class="rooms-grid" role="list"></div>
+                <div id="rooms-plan" class="plan-grid" hidden role="list"></div>
+                <div id="rooms-heatmap" class="heatmap-grid" hidden role="list"></div>
+            </section>
+
+            <section class="energy-bottom">
+                <article class="glass-card">
+                    <div class="section-head">
+                        <h2><i class="fa-solid fa-trophy" aria-hidden="true"></i> Top pièces (7 j)</h2>
+                    </div>
+                    <ul class="top-list" id="top-rooms"></ul>
+                    <div id="top-empty" class="empty-inline" hidden>Pas encore d’historique sur 7 jours.</div>
+                </article>
+            </section>
+        </main>
+    </div>
+
+    {{ overview|json_script:"energy-overview-data" }}
+    <script id="energy-meta" type="application/json">{
+        "roomDetailBase": "{% url 'sensors:operator_room_detail' 999999999 %}",
+        "modelApiUrl": "{% url 'ai_engine:energy_model' %}",
+        "buildingsCount": {{ buildings|length }},
+        "selectedBuildingId": {% if selected_building_id %}{{ selected_building_id }}{% else %}null{% endif %}
+    }</script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
+    <script src="{% static 'js/operator_energy.js' %}?v=5"></script>
+</body>
+</html>

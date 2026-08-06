@@ -5,8 +5,20 @@ from .agents import (
     SecurityAgent,
     LightingAgent,
     WaterAgent,
-    EnergyAgent
+    EnergyAgent,
 )
+
+AGENT_CATEGORY = {
+    "ComfortAgent": "comfort",
+    "AirQualityAgent": "air_quality",
+    "SecurityAgent": "security",
+    "LightingAgent": "lighting",
+    "WaterAgent": "water",
+    "EnergyAgent": "energy",
+    # Alertes préventives produites par le balayage d'anticipation (axe 3).
+    "EnergyForecastAgent": "energy",
+}
+
 
 def run_agents_for_sensor_data(sensor_data):
     sensor = sensor_data.sensor
@@ -18,7 +30,7 @@ def run_agents_for_sensor_data(sensor_data):
         SecurityAgent(),
         LightingAgent(),
         WaterAgent(),
-        EnergyAgent(),  
+        EnergyAgent(),
     ]
 
     results = []
@@ -29,10 +41,14 @@ def run_agents_for_sensor_data(sensor_data):
         if result:
             results.append(result)
 
+            agent_name = result["agent"]
             Alert.objects.create(
                 sensor=result["sensor"],
                 severity=result["severity"],
-                message=f'[{result["agent"]}] {result["message"]}'
+                message=result["message"],
+                category=AGENT_CATEGORY.get(agent_name, "other"),
+                agent_name=agent_name,
+                status="open",
             )
 
     return results

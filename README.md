@@ -102,10 +102,13 @@ Les principaux objectifs sont :
 ### Machine Learning
 
 - Scikit-learn
+- PyTorch (GRU multi-tâches — anticipation énergétique)
 - Pandas
 - NumPy
 - Joblib
 - One-Class SVM
+- Isolation Forest
+- Random Forest
 - Linear Regression
 
 ### Traitements asynchrones
@@ -154,3 +157,113 @@ Agents métier + Machine Learning
         |
         v
 Interface opérateur
+```
+
+---
+
+## Prérequis
+
+- Python **3.11**
+- PostgreSQL (TimescaleDB recommandé)
+- Redis (Celery)
+- Mosquitto (MQTT)
+
+PyTorch (CPU) n'est nécessaire que pour entraîner et servir le modèle
+séquentiel d'anticipation énergétique. En son absence, la chaîne reste
+fonctionnelle : l'entraînement se limite aux baselines et au Random Forest
+multi-tâches, qui est alors le modèle servi.
+
+---
+
+## Installation
+
+```powershell
+# Créer l'environnement virtuel
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Installer les dépendances
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# Configurer l'environnement
+copy .env.example .env
+# Éditer .env (SECRET_KEY, DB_*, Redis, etc.)
+
+# Migrations et serveur
+python manage.py migrate
+python manage.py runserver
+```
+
+Services utiles en parallèle (selon le besoin) :
+
+```powershell
+# Client MQTT
+python mqtt_client.py
+
+# Worker Celery
+celery -A smart_building worker -l info
+
+# Celery Beat
+celery -A smart_building beat -l info
+```
+
+L’interface est disponible sur http://127.0.0.1:8000/
+
+---
+
+## Structure du projet
+
+```text
+smart_building/     # Config Django, Celery, URLs
+accounts/           # Utilisateurs et authentification
+building/           # Bâtiments, étages, salles
+sensors/            # Capteurs et mesures
+alerts/             # Alertes
+ai_engine/          # Agents métier / énergie
+ml_engine/          # Anomalies, forecasting, trust
+simulator/          # Simulateurs MQTT
+static/             # CSS / JS
+templates/          # Templates Django
+docs/               # Cahier des charges
+```
+
+### Trust Score
+
+- **V1 (prod)** : règles dans `ml_engine/trust_scoring.py` — UI `/building/operator/trust/`
+- **V2 (ML)** : Isolation Forest multi-salles KETI
+  - Notebook : `02_trust_v2_isolation_forest.ipynb`
+  - Entraînement : `python ml_engine/train_trust_v2.py`
+  - Modèle : `ml_engine/artifacts/trust_v2_iforest.joblib`
+
+---
+
+## Anticipation du gaspillage énergétique (axe 3)
+
+Au-delà de la détection par règles (pièce vide ≥ 300 s et T > 26 °C), un modèle
+séquentiel anticipe le gaspillage **2 h à l'avance** à partir de 2 h d'historique
+multi-capteurs, et prédit conjointement la température et l'occupation futures.
+
+- **Modèle servi** : GRU 2 couches multi-tâches (PyTorch), comparé à quatre
+  références — persistance, régression logistique, Random Forest, Random Forest
+  multi-tâches.
+- **Métrique décisive** : F1 restreint aux **débuts d'épisode**. Le F1 global est
+  trompeur car prédire la continuation d'un gaspillage en cours est trivial — la
+  persistance y atteint 0,88 tout en étant nulle sur les débuts.
+- **Filtre Trust** : aucune prédiction n'est exposée si le capteur de température
+  ou de présence de la pièce est suspect ou hors service.
+- **Interface** : `/building/operator/energy/` — carte du modèle, métriques,
+  tableau comparatif, pastilles « risque anticipé » et Trust par pièce.
+
+```powershell
+py -3.11 manage.py train_energy_waste            # entraîner, comparer, publier
+py -3.11 manage.py train_energy_waste --source both --days 45
+py -3.11 manage.py anticipate_energy_waste       # alertes préventives
+```
+
+- Notebook : `05_energy_waste_anticipation.ipynb`
+- Documentation détaillée : [`docs/AXE3_ANTICIPATION_ENERGIE.md`](docs/AXE3_ANTICIPATION_ENERGIE.md)
+- Artefacts : `ml_engine/artifacts/energy_waste_gru.pt`,
+  `energy_waste_multitask.joblib`
+- API : `/api/energy/overview/` (état + prédictions), `/api/energy/model/`
+  (carte modèle + comparaison)

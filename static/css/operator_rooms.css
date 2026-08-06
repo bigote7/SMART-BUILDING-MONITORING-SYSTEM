@@ -1,0 +1,127 @@
+/* Rooms management page */
+
+.rooms-kpi-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.rooms-mgmt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+}
+
+.rooms-mgmt-grid.is-list {
+    grid-template-columns: 1fr;
+}
+
+.room-mgmt-card {
+    padding: 18px;
+    border-left: 6px solid #10b981;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    animation: slideUp 0.45s ease both;
+}
+
+.room-mgmt-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 44px rgba(15, 23, 42, 0.14);
+}
+
+.room-mgmt-card.status-healthy { border-left-color: #10b981; }
+.room-mgmt-card.status-watch { border-left-color: #f59e0b; }
+.room-mgmt-card.status-critical { border-left-color: #ef4444; }
+
+.room-mgmt-card__top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.room-mgmt-card__title {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.room-mgmt-card__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    color: #1d4ed8;
+    animation: iconFloat 2.5s ease-in-out infinite;
+}
+
+.room-mgmt-card__title h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 900;
+}
+
+.room-mgmt-card__title small {
+    color: #64748b;
+    font-weight: 700;
+}
+
+.room-temp-big {
+    margin: 10px 0;
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: #ea580c;
+    line-height: 1;
+}
+
+.room-temp-big.is-empty {
+    color: #94a3b8;
+    font-size: 28px;
+}
+
+.risk-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+}
+
+.rooms-charts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 8px;
+}
+
+.rooms-mgmt-grid.is-list .room-mgmt-card {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr auto;
+    gap: 14px;
+    align-items: center;
+}
+
+@media (max-width: 1100px) {
+    .rooms-kpi-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .rooms-charts {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 700px) {
+    .rooms-kpi-row {
+        grid-template-columns: 1fr;
+    }
+    .rooms-mgmt-grid.is-list .room-mgmt-card {
+        grid-template-columns: 1fr;
+    }
+}

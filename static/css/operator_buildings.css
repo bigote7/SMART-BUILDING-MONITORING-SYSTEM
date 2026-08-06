@@ -1,0 +1,259 @@
+/* Buildings hub — extends energy design tokens */
+
+.bld-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.bld-kpi-health {
+    grid-column: span 1;
+}
+
+.bld-filters {
+    width: 100%;
+    align-items: end !important;
+}
+
+.view-switch {
+    display: inline-flex;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(239, 246, 255, 0.9);
+    border: 1px solid #bfdbfe;
+    margin-left: auto;
+}
+
+.view-switch__btn {
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-weight: 800;
+    font-size: 13px;
+    color: #1e40af;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.view-switch__btn.is-active {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    color: #fff;
+    box-shadow: 0 8px 16px rgba(37, 99, 235, 0.25);
+}
+
+.bld-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 18px;
+}
+
+.bld-grid.is-list {
+    grid-template-columns: 1fr;
+}
+
+.bld-card {
+    padding: 20px;
+    border-left: 6px solid #10b981;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    animation: slideUp 0.45s ease both;
+}
+
+.bld-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.14);
+}
+
+.bld-card.status-healthy { border-left-color: #10b981; }
+.bld-card.status-watch { border-left-color: #f59e0b; }
+.bld-card.status-critical { border-left-color: #ef4444; }
+
+.bld-card__top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.bld-card__identity {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.bld-card__icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    color: #1d4ed8;
+    font-size: 20px;
+    animation: iconFloat 2.6s ease-in-out infinite;
+}
+
+.bld-card__identity h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 900;
+}
+
+.bld-card__identity p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.status-pill.healthy { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.status-pill.watch { background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; }
+.status-pill.critical { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+.bld-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.bld-stat {
+    background: rgba(239, 246, 255, 0.85);
+    border: 1px solid #dbeafe;
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+}
+
+.bld-stat strong {
+    display: block;
+    font-size: 18px;
+    font-weight: 900;
+    color: #1d4ed8;
+}
+
+.bld-stat span {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.bld-health {
+    margin: 8px 0 14px;
+}
+
+.bld-health__label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+
+.bld-health__bar {
+    height: 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.bld-health__bar > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #10b981, #34d399);
+    transition: width 1s ease;
+}
+
+.bld-health__bar.is-mid > span {
+    background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.bld-health__bar.is-low > span {
+    background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.bld-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bld-grid.is-list .bld-card {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr auto;
+    gap: 16px;
+    align-items: center;
+}
+
+.bld-grid.is-list .bld-actions {
+    justify-content: flex-end;
+}
+
+.bld-bottom {
+    display: grid;
+    gap: 18px;
+    margin-top: 8px;
+}
+
+.bld-charts {
+    margin-bottom: 0;
+}
+
+.mini-heat {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.mini-heat span {
+    height: 14px;
+    border-radius: 4px;
+    background: #86efac;
+}
+
+.mini-heat span.warn { background: #fbbf24; }
+.mini-heat span.danger { background: #f87171; }
+.mini-heat span.muted { background: #cbd5e1; }
+
+@media (max-width: 1200px) {
+    .bld-kpi-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .bld-kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .bld-grid.is-list .bld-card {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .bld-kpi-row {
+        grid-template-columns: 1fr;
+    }
+    .view-switch {
+        width: 100%;
+        margin-left: 0;
+    }
+}

@@ -1,7 +1,12 @@
+from typing import ClassVar
+
 from django.db import models
 
 
 class Sensor(models.Model):
+    # Annotation pour le type-checker (basedpyright / pyright)
+    objects: ClassVar[models.Manager["Sensor"]] = models.Manager()
+
     SENSOR_TYPES = (
         ("temperature", "Temperature"),
         ("humidity", "Humidity"),
@@ -45,6 +50,8 @@ class Sensor(models.Model):
 
 
 class SensorData(models.Model):
+    objects: ClassVar[models.Manager["SensorData"]] = models.Manager()
+
     sensor = models.ForeignKey(
         Sensor,
         on_delete=models.CASCADE,
@@ -65,8 +72,22 @@ class SensorData(models.Model):
 
     timestamp = models.DateTimeField(auto_now_add=True)
 
+    # Reconstruction (phase D) — jamais confondre avec une mesure réelle
+    is_imputed = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True = valeur reconstruite (pas un signal capteur réel)",
+    )
+    imputation_method = models.CharField(
+        max_length=40,
+        blank=True,
+        default="",
+        help_text="linear_time | moving_average | knn | extra_trees | …",
+    )
+
     def __str__(self):
+        flag = " [IMPUTED]" if self.is_imputed else ""
         return (
             f"{self.sensor.sensor_code} - "
-            f"{self.normalized_value} {self.normalized_unit} @ {self.timestamp}"
+            f"{self.normalized_value} {self.normalized_unit} @ {self.timestamp}{flag}"
         )

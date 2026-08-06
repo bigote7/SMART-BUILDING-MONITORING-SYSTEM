@@ -3,8 +3,13 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
 
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
 env/
@@ -18,15 +23,42 @@ staticfiles/
 # Environment variables
 .env
 
-# ML models
+# Celery
+celerybeat-schedule
+celerybeat-schedule-*
+celerybeat.pid
+
+# ML models / poids binaires (régénérables via train_*)
 saved_models/
+ml_engine/artifacts/*.pkl
+ml_engine/artifacts/*.joblib
+ml_engine/artifacts/*.pt
 *.pkl
 *.joblib
+*.pt
 
-# IDE
+# LaTeX build artifacts
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+docs/latex/*.log
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dataset Kaggle (volumineux) — garder data/README.md
+data/KETI/
+
+# Aperçus HTML générés
+docs/trust_ui_*.html
+
+# IDE / OS
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
+*.swp
+*~
