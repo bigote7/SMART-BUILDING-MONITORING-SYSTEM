@@ -214,8 +214,10 @@ py -3.11 manage.py train_energy_waste --no-dl
 # Forcer le modèle servi
 py -3.11 manage.py train_energy_waste --champion rf_multitask
 
-# Alertes préventives (à planifier toutes les 10–15 min)
+# Alertes préventives (manuel ; en prod : Celery toutes les 15 min)
 py -3.11 manage.py anticipate_energy_waste --dry-run
+celery -A smart_building worker -l info --pool=solo
+celery -A smart_building beat -l info
 
 # Sélection d'architecture du GRU
 py -3.11 -m ml_engine.tune_energy_waste

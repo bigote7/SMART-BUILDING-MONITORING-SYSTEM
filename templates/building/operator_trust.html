@@ -4,35 +4,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fiabilité capteurs · Smart Building</title>
+    <title>Fiabilité · Smart Building</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/operator_trust.css' %}?v=5">
-    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_trust.css' %}?v=8">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=4">
 </head>
 <body class="trust-body">
 
     <div id="trust-skeleton" class="trust-skeleton" aria-hidden="true">
-        <div class="sk-bar"></div>
+        <div class="skeleton-bar"></div>
         <div class="container py-4">
-            <div class="row g-3 mb-3">
-                <div class="col-md-7"><div class="sk-card"></div></div>
-                <div class="col-md-5"><div class="sk-card"></div></div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
             </div>
-            <div class="row g-3 mb-3">
-                <div class="col"><div class="sk-card"></div></div>
-                <div class="col"><div class="sk-card"></div></div>
-                <div class="col"><div class="sk-card"></div></div>
-                <div class="col"><div class="sk-card"></div></div>
-                <div class="col"><div class="sk-card"></div></div>
-            </div>
-            <div class="sk-block"></div>
+            <div class="skeleton-block"></div>
         </div>
     </div>
 
     <div id="trust-app" class="trust-app is-loading"
          data-generated="{{ overview.generated_at|date:'c' }}"
-         data-kpis='{"reliable":{{ overview.kpis.reliable }},"suspect":{{ overview.kpis.suspect }},"offline":{{ overview.kpis.offline }},"unknown":{{ overview.kpis.unknown }},"total":{{ overview.kpis.sensors_total }}}'>
+         data-kpis='{"reliable":{{ overview.kpis.reliable|default:0 }},"suspect":{{ overview.kpis.suspect|default:0 }},"offline":{{ overview.kpis.offline|default:0 }},"unknown":{{ overview.kpis.unknown|default:0 }},"total":{{ overview.kpis.sensors_total|default:0 }},"health":{{ overview.kpis.health_score|default:100 }}}'>
 
         {% include "building/includes/operator_nav.html" with nav_active="trust" nav_building_id=selected_building_id %}
 
@@ -44,11 +40,14 @@
                     <span class="is-current">Fiabilité{% if selected_building %} · {{ selected_building.name }}{% endif %}</span>
                 </nav>
                 <div class="op-context__actions">
-                    <a class="op-context__btn op-context__btn--primary" href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">
-                        <i class="fa-solid fa-bolt"></i> Vue énergie
+                    <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">
+                        <i class="fa-solid fa-bolt"></i> Énergie
+                    </a>
+                    <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_alerts' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_alerts' %}{% endif %}">
+                        <i class="fa-solid fa-bell"></i> Alertes
                     </a>
                     {% if selected_building_id %}
-                    <a class="op-context__btn" href="{% url 'building:operator_floors' selected_building_id %}">
+                    <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_floors' selected_building_id %}">
                         <i class="fa-solid fa-layer-group"></i> Étages
                     </a>
                     {% endif %}
@@ -56,437 +55,523 @@
             </div>
         </section>
 
-        <main class="trust-main">
-            <header class="trust-header fade-in">
+        <main class="op-shell-main">
+
+            <header class="op-head fade-in">
                 <div>
                     <h1>Fiabilité des capteurs</h1>
                     <p>
-                        <strong>V1 (règles)</strong> décide si les agents tournent.
-                        <strong>V2 (Isolation Forest)</strong> est un avis ML complémentaire sur la température.
-                        Suspect / hors service → alertes automatiques bloquées.
+                        Un capteur non fiable fausse les mesures : les alertes automatiques
+                        et la détection de gaspillage sont mises en pause sur la pièce concernée.
                     </p>
                 </div>
-                <div class="trust-header__actions">
-                    <span class="live-badge" title="État courant depuis les snapshots">
+                <div class="op-head__actions">
+                    <form method="get" id="building-filter-form" class="op-picker">
+                        <label class="visually-hidden" for="building_id">Bâtiment</label>
+                        <i class="fa-solid fa-building" aria-hidden="true"></i>
+                        <select name="building_id" id="building_id" onchange="this.form.submit()">
+                            <option value="">Tous mes bâtiments</option>
+                            {% for building in buildings %}
+                                <option value="{{ building.id }}" {% if selected_building_id == building.id %}selected{% endif %}>
+                                    {{ building.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <span class="live-badge">
                         <span class="live-badge__dot" aria-hidden="true"></span>
-                        Contrôle Live
+                        Live
                     </span>
                     <span class="update-time" id="update-time" aria-live="polite">
                         <i class="fa-regular fa-clock" aria-hidden="true"></i>
                         <span>—</span>
                     </span>
-                    <button type="button" class="btn-trust btn-trust--ghost" id="btn-refresh">
+                    <button type="button" class="op-btn op-btn--ghost" id="btn-refresh">
                         <i class="fa-solid fa-rotate" aria-hidden="true"></i> Rafraîchir
-                    </button>
-                    <button type="button" class="btn-trust btn-trust--primary" id="btn-export">
-                        <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
                     </button>
                 </div>
             </header>
 
-            {% if overview.priority_sensors %}
-            <section class="priority-strip glass-card slide-up" aria-label="À traiter en priorité">
-                <div class="priority-strip__head">
-                    <h2>
-                        <i class="fa-solid fa-list-check" aria-hidden="true"></i>
-                        À traiter en priorité
-                        <span class="priority-count">{{ overview.kpis.priority_count }}</span>
-                    </h2>
-                    <p>Hors service et suspects d’abord — puis divergences V1 / V2.</p>
+            <section class="op-summary" aria-label="À retenir">
+                <div class="op-summary__title">
+                    <div>
+                        <span class="op-summary__eyebrow">À retenir</span>
+                        <h2>Que faire maintenant ?</h2>
+                    </div>
+                    <span class="op-count {% if overview.kpis.priority_count %}op-count--danger{% else %}op-count--ok{% endif %}">
+                        {{ overview.kpis.priority_count|default:0 }} capteur(s) à traiter
+                    </span>
                 </div>
-                <div class="priority-strip__list">
-                    {% for s in overview.priority_sensors %}
-                    <article class="priority-card priority-card--{{ s.trust_status }}{% if s.v2_disagree %} priority-card--diverge{% endif %}">
-                        <div class="priority-card__top">
-                            <strong>{{ s.sensor_code }}</strong>
-                            <span class="badge-trust badge-trust--{{ s.trust_status }}">{{ s.trust_status_label }}</span>
-                        </div>
-                        <p class="priority-card__loc">{{ s.room_name }} · {{ s.floor_label }}</p>
-                        <p class="priority-card__hint">{{ s.action_hint }}</p>
-                        {% if s.v2_disagree %}
-                        <span class="diverge-tag"><i class="fa-solid fa-code-compare"></i> V1 ≠ V2</span>
-                        {% endif %}
-                        <div class="priority-card__actions">
-                            <a class="btn-room btn-room--{{ s.trust_status }}" href="{{ s.room_url }}" title="{{ s.action_hint }}">
-                                <i class="fa-solid fa-arrow-right"></i> {{ s.action_label }}
-                            </a>
-                            {% if s.is_energy_relevant %}
-                            <a class="btn-room btn-room--soft" href="{{ s.energy_url }}">
-                                <i class="fa-solid fa-bolt"></i> Énergie
-                            </a>
-                            {% endif %}
+                <div class="op-decisions">
+                    <article class="op-decision {% if overview.kpis.offline %}is-danger{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">1</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-plug-circle-xmark"></i></div>
+                        <div>
+                            <small>Intervention</small>
+                            <h3>
+                                {% if overview.kpis.offline %}
+                                    {{ overview.kpis.offline }} capteur(s) hors service
+                                {% else %}
+                                    Aucun capteur hors service
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.offline %}
+                                    Plus de signal exploitable : vérifier l’alimentation ou remplacer.
+                                {% else %}
+                                    Tous les capteurs remontent des données.
+                                {% endif %}
+                            </p>
                         </div>
                     </article>
-                    {% endfor %}
+                    <article class="op-decision {% if overview.kpis.suspect %}is-warn{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">2</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div>
+                            <small>Vérification</small>
+                            <h3>
+                                {% if overview.kpis.suspect %}
+                                    {{ overview.kpis.suspect }} capteur(s) suspect(s)
+                                {% else %}
+                                    Aucun capteur suspect
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.suspect %}
+                                    Mesures douteuses : inspecter la pièce avant d’agir sur ses données.
+                                {% else %}
+                                    Les mesures reçues sont cohérentes.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </article>
+                    <article class="op-decision {% if overview.kpis.energy_issues %}is-warn{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">3</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-bolt"></i></div>
+                        <div>
+                            <small>Impact énergie</small>
+                            <h3>
+                                {% if overview.kpis.energy_issues %}
+                                    Détection en pause
+                                {% else %}
+                                    Détection opérationnelle
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.energy_issues %}
+                                    {{ overview.kpis.energy_issues }} capteur(s) température / présence dégradé(s) :
+                                    le gaspillage peut passer inaperçu.
+                                {% else %}
+                                    Température et présence sont fiables : la page Énergie est exploitable.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </article>
                 </div>
-            </section>
-            {% endif %}
-
-            <section class="trust-control" aria-label="Aide à la décision">
-                <article class="glass-card trust-control__panel slide-up">
-                    <h2 class="trust-control__title">
-                        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i>
-                        État de la flotte
-                    </h2>
-                    {% with k=overview.kpis %}
-                    <div class="fleet-bar" role="img" aria-label="Répartition des statuts"
-                         id="fleet-bar"
-                         data-reliable="{{ k.bar.reliable|default:0 }}"
-                         data-suspect="{{ k.bar.suspect|default:0 }}"
-                         data-offline="{{ k.bar.offline|default:0 }}"
-                         data-unknown="{{ k.bar.unknown|default:0 }}">
-                        <span class="fleet-bar__reliable" style="width:{{ k.bar.reliable|default:0 }}%"></span>
-                        <span class="fleet-bar__suspect" style="width:{{ k.bar.suspect|default:0 }}%"></span>
-                        <span class="fleet-bar__offline" style="width:{{ k.bar.offline|default:0 }}%"></span>
-                        <span class="fleet-bar__unknown" style="width:{{ k.bar.unknown|default:0 }}%"></span>
-                    </div>
-                    {% endwith %}
-                    <ul class="fleet-legend">
-                        <li><span class="dot dot--reliable"></span> Fiables : {{ overview.kpis.reliable }}</li>
-                        <li><span class="dot dot--suspect"></span> Suspects : {{ overview.kpis.suspect }}</li>
-                        <li><span class="dot dot--offline"></span> Hors service : {{ overview.kpis.offline }}</li>
-                        <li><span class="dot dot--unknown"></span> Non évalués : {{ overview.kpis.unknown }}</li>
-                    </ul>
-                    <p class="kpi-trust__hint mt-2 mb-0">
-                        Fiabilité flotte : <strong>{{ overview.kpis.reliable_pct }}%</strong>
-                        · Problèmes : <strong>{{ overview.kpis.issue_pct }}%</strong>
-                        {% if overview.kpis.v2_agree_pct != None %}
-                        · Accord V1/V2 : <strong>{{ overview.kpis.v2_agree_pct }}%</strong>
-                        {% endif %}
-                    </p>
-                </article>
-
-                <article class="glass-card trust-control__panel slide-up">
-                    <h2 class="trust-control__title">
-                        <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i>
-                        Lecture rapide
-                    </h2>
-                    <div class="decision-grid decision-grid--compact">
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--ok"><i class="fa-solid fa-check"></i></div>
-                            <div>
-                                <strong>Fiable (≥ 70)</strong>
-                                <span>Agents actifs — données OK.</span>
-                            </div>
-                        </div>
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--warn"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                            <div>
-                                <strong>Suspect (40–69)</strong>
-                                <span>Vérifier la pièce — agents bloqués.</span>
-                            </div>
-                        </div>
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--bad"><i class="fa-solid fa-plug-circle-xmark"></i></div>
-                            <div>
-                                <strong>Hors service (&lt; 40)</strong>
-                                <span>Intervention terrain prioritaire.</span>
-                            </div>
-                        </div>
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--info"><i class="fa-solid fa-code-compare"></i></div>
-                            <div>
-                                <strong>V1 ≠ V2</strong>
-                                <span>
-                                    {% if overview.kpis.v2_disagree %}
-                                        {{ overview.kpis.v2_disagree }} divergence(s) — le gate reste V1.
-                                    {% else %}
-                                        Pas de divergence ML sur ce périmètre.
-                                    {% endif %}
-                                </span>
-                            </div>
-                        </div>
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--info"><i class="fa-solid fa-bolt"></i></div>
-                            <div>
-                                <strong>Impact énergie</strong>
-                                <span>{{ overview.kpis.energy_issues }} temp/motion dégradé(s) — prédictions énergie masquées.</span>
-                            </div>
-                        </div>
-                        <div class="decision-card">
-                            <div class="decision-card__icon decision-card__icon--ok"><i class="fa-solid fa-ban"></i></div>
-                            <div>
-                                <strong>Alertes évitées 24h</strong>
-                                <span>{{ overview.kpis.agents_skipped_24h }} bloquée(s) ({{ overview.kpis.alerts_avoided_pct }}%).</span>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-            </section>
-
-            <section class="trust-filters glass-card slide-up" aria-label="Filtres">
-                <form method="get" class="filter-field">
-                    <label for="building_id"><i class="fa-solid fa-building"></i> Bâtiment</label>
-                    <select name="building_id" id="building_id" class="form-select trust-select" onchange="this.form.submit()">
-                        <option value="">Tous mes bâtiments</option>
-                        {% for building in buildings %}
-                            <option value="{{ building.id }}" {% if selected_building_id == building.id %}selected{% endif %}>
-                                {{ building.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </form>
-                <div class="filter-field">
-                    <label for="filter-type">Type</label>
-                    <select id="filter-type" class="form-select trust-select">
-                        <option value="">Tous</option>
-                        <option value="temperature">Température</option>
-                        <option value="motion">Mouvement</option>
-                        <option value="humidity">Humidité</option>
-                        <option value="co2">CO₂</option>
-                        <option value="light">Luminosité</option>
-                        <option value="smoke">Fumée</option>
-                        <option value="water_flow">Débit eau</option>
-                    </select>
-                </div>
-                <div class="filter-field">
-                    <label for="filter-floor">Étage</label>
-                    <select id="filter-floor" class="form-select trust-select">
-                        <option value="">Tous</option>
-                    </select>
-                </div>
-                <div class="filter-field filter-field--grow">
-                    <label for="filter-search">Recherche</label>
-                    <input type="search" id="filter-search" class="form-control trust-input"
-                           placeholder="Code, pièce, bâtiment…">
-                </div>
-                <div class="filter-chips" role="group" aria-label="Filtrer par statut">
-                    <label class="chip is-active" data-status="">
-                        <input type="radio" name="status-chip" value="" checked> Tous
-                    </label>
-                    <label class="chip" data-status="reliable">
-                        <input type="radio" name="status-chip" value="reliable"> Fiables
-                    </label>
-                    <label class="chip" data-status="suspect">
-                        <input type="radio" name="status-chip" value="suspect"> Suspects
-                    </label>
-                    <label class="chip" data-status="offline">
-                        <input type="radio" name="status-chip" value="offline"> Hors service
-                    </label>
-                    <label class="chip" data-status="unknown">
-                        <input type="radio" name="status-chip" value="unknown"> Non évalués
-                    </label>
-                    <label class="chip" data-status="energy">
-                        <input type="radio" name="status-chip" value="energy"> Impact énergie
-                    </label>
-                    <label class="chip" data-status="diverge">
-                        <input type="radio" name="status-chip" value="diverge"> V1 ≠ V2
-                    </label>
-                </div>
+                <p class="op-summary__note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <strong>Capteur fiable</strong> = mesure crédible. Cela ne signifie pas « pas de gaspillage » :
+                    la consommation se juge sur la page <a href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">Énergie</a>.
+                </p>
             </section>
 
             <section class="kpi-row" aria-label="Indicateurs clés">
-                <article class="kpi-trust glass-card fade-in">
-                    <div class="kpi-trust__icon kpi-trust__icon--teal"><i class="fa-solid fa-microchip"></i></div>
-                    <div>
-                        <p class="kpi-trust__label">Capteurs</p>
-                        <p class="kpi-trust__value" data-count="{{ overview.kpis.sensors_total }}">0</p>
-                        <p class="kpi-trust__hint">périmètre sélectionné</p>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--primary"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Capteurs suivis</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.sensors_total|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">périmètre sélectionné</p>
                     </div>
                 </article>
-                <article class="kpi-trust glass-card fade-in">
-                    <div class="kpi-trust__icon kpi-trust__icon--ok"><i class="fa-solid fa-shield"></i></div>
-                    <div>
-                        <p class="kpi-trust__label">Fiables</p>
-                        <p class="kpi-trust__value" data-count="{{ overview.kpis.reliable }}">0</p>
-                        <p class="kpi-trust__hint">{{ overview.kpis.reliable_pct }}% de la flotte</p>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-shield" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Fiables</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.reliable|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">{{ overview.kpis.reliable_pct|default:0 }} % de la flotte</p>
                     </div>
                 </article>
-                <article class="kpi-trust glass-card fade-in">
-                    <div class="kpi-trust__icon kpi-trust__icon--warn"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                    <div>
-                        <p class="kpi-trust__label">Suspects</p>
-                        <p class="kpi-trust__value" data-count="{{ overview.kpis.suspect }}">0</p>
-                        <p class="kpi-trust__hint">agents bloqués</p>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Suspects</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.suspect|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">à vérifier sur place</p>
                     </div>
                 </article>
-                <article class="kpi-trust glass-card fade-in">
-                    <div class="kpi-trust__icon kpi-trust__icon--bad"><i class="fa-solid fa-circle-xmark"></i></div>
-                    <div>
-                        <p class="kpi-trust__label">Hors service</p>
-                        <p class="kpi-trust__value" data-count="{{ overview.kpis.offline }}">0</p>
-                        <p class="kpi-trust__hint">maintenance prioritaire</p>
-                    </div>
-                </article>
-                <article class="kpi-trust glass-card fade-in">
-                    <div class="kpi-trust__icon kpi-trust__icon--info"><i class="fa-solid fa-code-compare"></i></div>
-                    <div>
-                        <p class="kpi-trust__label">Divergences V1/V2</p>
-                        <p class="kpi-trust__value" data-count="{{ overview.kpis.v2_disagree|default:0 }}">0</p>
-                        <p class="kpi-trust__hint">
-                            {% if overview.kpis.v2_agree_pct != None %}
-                                accord {{ overview.kpis.v2_agree_pct }}%
-                            {% else %}
-                                V2 non scorée
-                            {% endif %}
-                        </p>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Hors service</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.offline|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">intervention prioritaire</p>
                     </div>
                 </article>
             </section>
 
-            <section class="glass-card trust-table-wrap slide-up" aria-label="Liste des capteurs">
-                <div class="trust-table-toolbar">
+            <section class="op-section" aria-labelledby="priority-title">
+                <div class="op-section__head">
                     <div>
-                        <h2>Inventaire &amp; diagnostic</h2>
-                        <p>
-                            Score moyen :
-                            {% if overview.kpis.avg_score != None %}
-                                <strong>{{ overview.kpis.avg_score }}/100</strong>
-                            {% else %}
-                                <strong>—</strong> (aucune mesure scorée)
-                            {% endif %}
-                            · <span id="visible-count">{{ overview.sensors|length }}</span> affiché(s)
-                            · Tri : priorité (hors service → suspect → fiable)
-                        </p>
+                        <h2 id="priority-title"><i class="fa-solid fa-list-check"></i> À traiter en priorité</h2>
+                        <p>Hors service d’abord, puis capteurs suspects. Ouvrir la pièce pour voir le détail.</p>
                     </div>
-                    <div class="legend-inline" aria-hidden="true">
-                        <span><i class="fa-solid fa-shield"></i> Gate = V1</span>
-                        <span><i class="fa-solid fa-brain"></i> Avis = V2</span>
-                    </div>
+                    <span class="op-count">{{ overview.priority_sensors|length }} affiché(s)</span>
                 </div>
 
-                {% if overview.sensors %}
-                <div class="table-responsive">
-                    <table class="trust-table" id="trust-table">
-                        <thead>
-                            <tr>
-                                <th>Capteur</th>
-                                <th>Localisation</th>
-                                <th>Score V1</th>
-                                <th>Statut V1</th>
-                                <th>V2 (ML)</th>
-                                <th>Diagnostic</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for s in overview.sensors %}
-                            <tr
-                                class="{% if s.v2_disagree %}is-diverge{% endif %}"
-                                data-status="{{ s.trust_status }}"
-                                data-type="{{ s.sensor_type }}"
-                                data-floor="{{ s.floor_number }}"
-                                data-energy="{% if s.is_energy_relevant %}1{% else %}0{% endif %}"
-                                data-diverge="{% if s.v2_disagree %}1{% else %}0{% endif %}"
-                                data-priority="{{ s.priority }}"
-                                data-search="{{ s.sensor_code }} {{ s.room_name }} {{ s.building_name }} {{ s.sensor_type_label }}"
-                            >
-                                <td>
-                                    <span class="sensor-code">{{ s.sensor_code }}</span>
-                                    {% if s.is_core %}
-                                        <span class="energy-tag" title="Type cœur (T/H/CO₂)">
-                                            <i class="fa-solid fa-layer-group"></i> Core
-                                        </span>
-                                    {% endif %}
-                                    {% if s.is_energy_relevant %}
-                                        <span class="energy-tag" title="Utilisé par l’agent énergie">
-                                            <i class="fa-solid fa-bolt"></i> Énergie
-                                        </span>
-                                    {% endif %}
-                                    <span class="sensor-meta">{{ s.sensor_type_label }} · {{ s.method }}</span>
-                                </td>
-                                <td>
-                                    <strong>{{ s.room_name }}</strong>
-                                    <span class="sensor-meta">{{ s.building_name }} · {{ s.floor_label }}</span>
-                                </td>
-                                <td>
-                                    <div class="score-cell">
-                                        {% if s.trust_score != None %}
-                                            <div class="score-gauge" aria-hidden="true">
-                                                <span style="width:{{ s.trust_score }}%;background:{% if s.trust_status == 'reliable' %}#059669{% elif s.trust_status == 'suspect' %}#d97706{% else %}#dc2626{% endif %}"></span>
-                                            </div>
-                                            <span class="score-num">{{ s.trust_score }}</span>
-                                        {% else %}
-                                            <span class="score-num" style="color:#64748b">—</span>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="badge-trust badge-trust--{{ s.trust_status }}">
-                                        {% if s.trust_status == 'reliable' %}<i class="fa-solid fa-check"></i>
-                                        {% elif s.trust_status == 'suspect' %}<i class="fa-solid fa-triangle-exclamation"></i>
-                                        {% elif s.trust_status == 'offline' %}<i class="fa-solid fa-xmark"></i>
-                                        {% else %}<i class="fa-regular fa-circle-question"></i>{% endif %}
-                                        {{ s.trust_status_label }}
-                                    </span>
-                                </td>
-                                <td>
-                                    {% if s.v2_status %}
-                                        <span class="badge-trust badge-trust--{{ s.v2_status }}" title="Isolation Forest — raw {{ s.v2_score_raw }}">
-                                            V2 · {{ s.v2_status_label }}
-                                        </span>
-                                        {% if s.v2_disagree %}
-                                            <span class="diverge-tag" title="Le gate agents reste V1">
-                                                <i class="fa-solid fa-code-compare"></i> divergent
-                                            </span>
-                                        {% endif %}
-                                        {% if s.v2_score_raw != None %}
-                                            <span class="sensor-meta">raw {{ s.v2_score_raw }}</span>
-                                        {% endif %}
-                                    {% else %}
-                                        <span class="sensor-meta" title="V2 dispo pour température si modèle chargé">—</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div class="reason-pills">
-                                        {% if s.trust_reasons %}
-                                            {% for r in s.trust_reasons %}
-                                                <span class="reason-pill">{{ r }}</span>
-                                            {% endfor %}
-                                        {% else %}
-                                            <span class="reason-pill reason-pill--empty">Aucun défaut détecté</span>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="action-cell">
-                                        <a class="btn-room btn-room--{{ s.trust_status }}" href="{{ s.room_url }}" title="{{ s.action_hint }}">
-                                            {% if s.trust_status == 'offline' %}
-                                                <i class="fa-solid fa-wrench"></i>
-                                            {% elif s.trust_status == 'suspect' %}
-                                                <i class="fa-solid fa-magnifying-glass"></i>
-                                            {% elif s.v2_disagree %}
-                                                <i class="fa-solid fa-code-compare"></i>
-                                            {% else %}
-                                                <i class="fa-solid fa-door-open"></i>
-                                            {% endif %}
-                                            {{ s.action_label }}
-                                        </a>
-                                        {% if s.is_energy_relevant and s.trust_status != 'reliable' %}
-                                        <a class="btn-room btn-room--soft" href="{{ s.energy_url }}" title="Voir l’impact énergie">
-                                            <i class="fa-solid fa-bolt"></i>
-                                        </a>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div id="trust-filter-empty" class="trust-empty" hidden>
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i>
-                    <p><strong>Aucun capteur pour ces filtres.</strong></p>
-                    <p>Élargis la recherche ou change de statut.</p>
-                </div>
+                {% if overview.priority_sensors %}
+                <ul class="op-list">
+                    {% for s in overview.priority_sensors %}
+                    <li class="op-item {% if s.trust_status == 'offline' %}is-high{% elif s.trust_status == 'suspect' %}is-medium{% else %}is-low{% endif %}">
+                        <span class="op-item__icon" aria-hidden="true">
+                            <i class="fa-solid {% if s.trust_status == 'offline' %}fa-plug-circle-xmark{% elif s.trust_status == 'suspect' %}fa-triangle-exclamation{% else %}fa-code-compare{% endif %}"></i>
+                        </span>
+                        <div class="op-item__body">
+                            <p class="op-item__title">
+                                {{ s.room_name }}
+                                <span class="op-tag {% if s.trust_status == 'offline' %}op-tag--high{% elif s.trust_status == 'suspect' %}op-tag--medium{% else %}op-tag--live{% endif %}">
+                                    {{ s.trust_status_label }}
+                                </span>
+                            </p>
+                            <p class="op-item__cause">
+                                {% if s.trust_reasons %}{{ s.trust_reasons|join:" · " }}{% else %}{{ s.action_hint }}{% endif %}
+                            </p>
+                            <p class="op-item__meta">
+                                <span>{{ s.sensor_code }} · {{ s.sensor_type_label }}</span>
+                                <span>{{ s.floor_label }}</span>
+                                {% if s.is_energy_relevant %}<span><i class="fa-solid fa-bolt"></i> impacte l’énergie</span>{% endif %}
+                            </p>
+                        </div>
+                        <div class="op-item__actions">
+                            <a class="op-btn op-btn--primary" href="{{ s.room_url }}">
+                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Ouvrir la pièce
+                            </a>
+                            {% if s.is_energy_relevant %}
+                            <a class="op-btn op-btn--soft" href="{{ s.energy_url }}">
+                                <i class="fa-solid fa-bolt" aria-hidden="true"></i> Énergie
+                            </a>
+                            {% endif %}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
                 {% else %}
-                <div class="trust-empty">
-                    <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>
-                    <p><strong>Aucun capteur dans ce périmètre.</strong></p>
-                    <p>Assigne des bâtiments à l’opérateur, ou lance le simulateur MQTT pour peupler les Trust Scores.</p>
+                <div class="op-empty">
+                    <i class="fa-solid fa-shield-heart" aria-hidden="true"></i>
+                    <h3>Rien à traiter</h3>
+                    <p>
+                        Tous les capteurs du périmètre sont fiables ou en cours d’évaluation.
+                        L’inventaire complet reste disponible juste en dessous.
+                    </p>
                 </div>
                 {% endif %}
             </section>
 
-            <p class="trust-footer-note">
-                Trust Score V1 (règles) · Gate MQTT avant agents · Lab :
-                <code>01_trust_exploration.ipynb</code> ·
-                <code>02_trust_v2_isolation_forest.ipynb</code>
-            </p>
+            <details class="op-advanced">
+                <summary>
+                    <span><i class="fa-solid fa-sliders"></i> Inventaire &amp; diagnostic</span>
+                    <small>tous les capteurs · scores · V1 / V2 · export</small>
+                </summary>
+                <div class="op-advanced__body">
+
+                    <section class="trust-filters glass-card" aria-label="Filtres">
+                        <div class="trust-filters__client">
+                            <div class="filter-field">
+                                <label for="filter-type"><i class="fa-solid fa-microchip" aria-hidden="true"></i> Type</label>
+                                <select id="filter-type" class="form-select trust-select">
+                                    <option value="">Tous</option>
+                                    <option value="temperature">Température</option>
+                                    <option value="motion">Mouvement</option>
+                                    <option value="humidity">Humidité</option>
+                                    <option value="co2">CO₂</option>
+                                    <option value="light">Luminosité</option>
+                                    <option value="smoke">Fumée</option>
+                                    <option value="water_flow">Débit eau</option>
+                                </select>
+                            </div>
+                            <div class="filter-field">
+                                <label for="filter-floor"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Étage</label>
+                                <select id="filter-floor" class="form-select trust-select">
+                                    <option value="">Tous</option>
+                                </select>
+                            </div>
+                            <div class="filter-field">
+                                <label for="filter-sort"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i> Tri</label>
+                                <select id="filter-sort" class="form-select trust-select">
+                                    <option value="priority">Priorité</option>
+                                    <option value="score-asc">Score croissant</option>
+                                    <option value="score-desc">Score décroissant</option>
+                                    <option value="name">Code capteur</option>
+                                </select>
+                            </div>
+                            <div class="filter-field filter-field--grow">
+                                <label for="filter-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Recherche</label>
+                                <input type="search" id="filter-search" class="form-control trust-input"
+                                       placeholder="Code, pièce, bâtiment…">
+                            </div>
+                            <div class="filter-field filter-field--checks">
+                                <label class="trust-check">
+                                    <input type="checkbox" id="filter-energy">
+                                    <span>Impact énergie</span>
+                                </label>
+                                <label class="trust-check">
+                                    <input type="checkbox" id="filter-diverge">
+                                    <span>V1 ≠ V2</span>
+                                </label>
+                                <label class="trust-check">
+                                    <input type="checkbox" id="filter-issues">
+                                    <span>Problèmes seulement</span>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="trust-status-row">
+                        <article class="glass-card building-state">
+                            <div class="building-state__info">
+                                <h2><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> État de la flotte</h2>
+                                <div class="building-state__stats">
+                                    <div><span>{{ overview.kpis.reliable|default:0 }}</span><small>Fiables</small></div>
+                                    <div><span>{{ overview.kpis.suspect|default:0 }}</span><small>Suspects</small></div>
+                                    <div><span>{{ overview.kpis.offline|default:0 }}</span><small>Hors service</small></div>
+                                    <div><span>{{ overview.kpis.unknown|default:0 }}</span><small>Non évalués</small></div>
+                                </div>
+                                <div class="fleet-bar" role="img" aria-label="Répartition des statuts">
+                                    <span class="fleet-bar__reliable" style="width:{{ overview.kpis.bar.reliable|default:0 }}%"></span>
+                                    <span class="fleet-bar__suspect" style="width:{{ overview.kpis.bar.suspect|default:0 }}%"></span>
+                                    <span class="fleet-bar__offline" style="width:{{ overview.kpis.bar.offline|default:0 }}%"></span>
+                                    <span class="fleet-bar__unknown" style="width:{{ overview.kpis.bar.unknown|default:0 }}%"></span>
+                                </div>
+                                <p class="fleet-hint">
+                                    Score moyen
+                                    {% if overview.kpis.avg_score != None %}<strong>{{ overview.kpis.avg_score }}/100</strong>{% else %}<strong>—</strong>{% endif %}
+                                    · Alertes évitées 24 h : <strong>{{ overview.kpis.agents_skipped_24h|default:0 }}</strong>
+                                    {% if overview.kpis.v2_agree_pct != None %}
+                                    · Accord V1/V2 : <strong>{{ overview.kpis.v2_agree_pct }} %</strong>
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="energy-gauge" aria-hidden="true">
+                                <svg viewBox="0 0 140 140">
+                                    <circle cx="70" cy="70" r="52" class="gauge-bg"></circle>
+                                    <circle cx="70" cy="70" r="52" class="gauge-fg" id="gauge-fg"></circle>
+                                </svg>
+                                <div class="gauge-label">
+                                    <strong id="trust-score">0</strong>
+                                    <span>Santé flotte</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        <article class="glass-card trust-legend">
+                            <h2><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Lecture rapide</h2>
+                            <ul>
+                                <li><span class="badge-trust badge-trust--reliable">Fiable ≥ 70</span> Agents actifs</li>
+                                <li><span class="badge-trust badge-trust--suspect">Suspect 40–69</span> Vérifier la pièce</li>
+                                <li><span class="badge-trust badge-trust--offline">Hors service &lt; 40</span> Intervention</li>
+                                <li><span class="badge-trust badge-trust--unknown">Non évalué</span> Pas encore de score</li>
+                            </ul>
+                            <p class="trust-legend__note">
+                                Le blocage des agents suit <strong>V1</strong> (règles).
+                                <strong>V2</strong> (Isolation Forest) est un avis complémentaire sur la température.
+                            </p>
+                        </article>
+                    </section>
+
+                    <section class="glass-card trust-table-wrap" aria-label="Inventaire des capteurs">
+                        <div class="trust-table-toolbar">
+                            <div>
+                                <h2>Tous les capteurs</h2>
+                                <p><span id="visible-count">{{ overview.sensors|length }}</span> affiché(s)</p>
+                            </div>
+                            <div class="trust-table-toolbar__right">
+                                <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+                                    <button type="button" class="view-toggle__btn is-active" data-view="cards" id="view-cards">
+                                        <i class="fa-solid fa-grip"></i> Cartes
+                                    </button>
+                                    <button type="button" class="view-toggle__btn" data-view="table" id="view-table">
+                                        <i class="fa-solid fa-table"></i> Tableau
+                                    </button>
+                                </div>
+                                <button type="button" class="op-btn op-btn--ghost" id="btn-export">
+                                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        {% if overview.sensors %}
+                        <div class="status-chips" role="group" aria-label="Filtrer par statut">
+                            <button type="button" class="chip is-active" data-status="">Tous</button>
+                            <button type="button" class="chip" data-status="reliable">Fiables</button>
+                            <button type="button" class="chip" data-status="suspect">Suspects</button>
+                            <button type="button" class="chip" data-status="offline">Hors service</button>
+                            <button type="button" class="chip" data-status="unknown">Non évalués</button>
+                        </div>
+
+                        <div id="trust-cards" class="trust-cards">
+                            {% for s in overview.sensors %}
+                            <article class="sensor-card sensor-card--{{ s.trust_status }}{% if s.v2_disagree %} is-diverge{% endif %}"
+                                     data-status="{{ s.trust_status }}"
+                                     data-type="{{ s.sensor_type }}"
+                                     data-floor="{{ s.floor_number }}"
+                                     data-energy="{% if s.is_energy_relevant %}1{% else %}0{% endif %}"
+                                     data-diverge="{% if s.v2_disagree %}1{% else %}0{% endif %}"
+                                     data-priority="{{ s.priority }}"
+                                     data-score="{{ s.trust_score|default:-1 }}"
+                                     data-name="{{ s.sensor_code }}"
+                                     data-search="{{ s.sensor_code }} {{ s.room_name }} {{ s.building_name }} {{ s.sensor_type_label }}">
+                                <div class="sensor-card__head">
+                                    <div>
+                                        <strong class="sensor-code">{{ s.sensor_code }}</strong>
+                                        <span class="sensor-meta">{{ s.sensor_type_label }}</span>
+                                    </div>
+                                    <span class="badge-trust badge-trust--{{ s.trust_status }}">{{ s.trust_status_label }}</span>
+                                </div>
+                                <p class="sensor-card__loc">
+                                    <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                                    {{ s.room_name }} · {{ s.floor_label }}
+                                </p>
+                                <div class="score-cell">
+                                    {% if s.trust_score != None %}
+                                    <div class="score-gauge" aria-hidden="true">
+                                        <span style="width:{{ s.trust_score }}%;background:{% if s.trust_status == 'reliable' %}#10b981{% elif s.trust_status == 'suspect' %}#f59e0b{% elif s.trust_status == 'offline' %}#ef4444{% else %}#94a3b8{% endif %}"></span>
+                                    </div>
+                                    <span class="score-num">{{ s.trust_score }}</span>
+                                    {% else %}
+                                    <div class="score-gauge" aria-hidden="true"><span style="width:0%"></span></div>
+                                    <span class="score-num score-num--empty">—</span>
+                                    {% endif %}
+                                </div>
+                                <div class="sensor-card__tags">
+                                    {% if s.is_energy_relevant %}<span class="energy-tag energy-tag--bolt"><i class="fa-solid fa-bolt"></i> Énergie</span>{% endif %}
+                                    {% if s.v2_status %}<span class="energy-tag" title="Isolation Forest">V2 · {{ s.v2_status_label }}</span>{% endif %}
+                                    {% if s.v2_disagree %}<span class="diverge-tag"><i class="fa-solid fa-code-compare"></i> divergent</span>{% endif %}
+                                </div>
+                                <div class="reason-pills">
+                                    {% if s.trust_reasons %}
+                                        {% for r in s.trust_reasons %}<span class="reason-pill">{{ r }}</span>{% endfor %}
+                                    {% else %}
+                                        <span class="reason-pill reason-pill--empty">Aucun défaut détecté</span>
+                                    {% endif %}
+                                </div>
+                                <div class="action-cell">
+                                    <a class="btn-room btn-room--{{ s.trust_status }}" href="{{ s.room_url }}" title="{{ s.action_hint }}">
+                                        {{ s.action_label }}
+                                    </a>
+                                </div>
+                            </article>
+                            {% endfor %}
+                        </div>
+
+                        <div class="table-responsive" id="trust-table-wrap" hidden>
+                            <table class="trust-table" id="trust-table">
+                                <thead>
+                                    <tr>
+                                        <th>Capteur</th>
+                                        <th>Localisation</th>
+                                        <th>Score V1</th>
+                                        <th>Statut V1</th>
+                                        <th>V2 (ML)</th>
+                                        <th>Diagnostic</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for s in overview.sensors %}
+                                    <tr class="{% if s.v2_disagree %}is-diverge{% endif %}"
+                                        data-status="{{ s.trust_status }}"
+                                        data-type="{{ s.sensor_type }}"
+                                        data-floor="{{ s.floor_number }}"
+                                        data-energy="{% if s.is_energy_relevant %}1{% else %}0{% endif %}"
+                                        data-diverge="{% if s.v2_disagree %}1{% else %}0{% endif %}"
+                                        data-priority="{{ s.priority }}"
+                                        data-score="{{ s.trust_score|default:-1 }}"
+                                        data-name="{{ s.sensor_code }}"
+                                        data-search="{{ s.sensor_code }} {{ s.room_name }} {{ s.building_name }} {{ s.sensor_type_label }}">
+                                        <td>
+                                            <span class="sensor-code">{{ s.sensor_code }}</span>
+                                            {% if s.is_core %}<span class="energy-tag">Core</span>{% endif %}
+                                            {% if s.is_energy_relevant %}<span class="energy-tag energy-tag--bolt"><i class="fa-solid fa-bolt"></i> Énergie</span>{% endif %}
+                                            <span class="sensor-meta">{{ s.sensor_type_label }} · {{ s.method }}</span>
+                                        </td>
+                                        <td>
+                                            <strong>{{ s.room_name }}</strong>
+                                            <span class="sensor-meta">{{ s.building_name }} · {{ s.floor_label }}</span>
+                                        </td>
+                                        <td>
+                                            <div class="score-cell">
+                                                {% if s.trust_score != None %}
+                                                    <div class="score-gauge" aria-hidden="true">
+                                                        <span style="width:{{ s.trust_score }}%;background:{% if s.trust_status == 'reliable' %}#10b981{% elif s.trust_status == 'suspect' %}#f59e0b{% else %}#ef4444{% endif %}"></span>
+                                                    </div>
+                                                    <span class="score-num">{{ s.trust_score }}</span>
+                                                {% else %}
+                                                    <span class="score-num score-num--empty">—</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td><span class="badge-trust badge-trust--{{ s.trust_status }}">{{ s.trust_status_label }}</span></td>
+                                        <td>
+                                            {% if s.v2_status %}
+                                                <span class="badge-trust badge-trust--{{ s.v2_status }}" title="Isolation Forest — raw {{ s.v2_score_raw }}">
+                                                    V2 · {{ s.v2_status_label }}
+                                                </span>
+                                                {% if s.v2_disagree %}<span class="diverge-tag"><i class="fa-solid fa-code-compare"></i> divergent</span>{% endif %}
+                                            {% else %}
+                                                <span class="sensor-meta">—</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="reason-pills">
+                                                {% if s.trust_reasons %}
+                                                    {% for r in s.trust_reasons %}<span class="reason-pill">{{ r }}</span>{% endfor %}
+                                                {% else %}
+                                                    <span class="reason-pill reason-pill--empty">Aucun défaut</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="action-cell">
+                                                <a class="btn-room btn-room--{{ s.trust_status }}" href="{{ s.room_url }}" title="{{ s.action_hint }}">
+                                                    {{ s.action_label }}
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="trust-filter-empty" class="trust-empty" hidden>
+                            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                            <p><strong>Aucun capteur pour ces filtres.</strong></p>
+                            <p>Élargis la recherche ou change de statut.</p>
+                        </div>
+
+                        <nav class="trust-pager" id="trust-pager" aria-label="Pagination" hidden>
+                            <button type="button" class="op-btn op-btn--ghost" id="page-prev" aria-label="Page précédente">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <span id="page-label">Page 1</span>
+                            <button type="button" class="op-btn op-btn--ghost" id="page-next" aria-label="Page suivante">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </nav>
+                        {% else %}
+                        <div class="trust-empty">
+                            <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i>
+                            <p><strong>Aucun capteur dans ce périmètre.</strong></p>
+                            <p>Assigne des bâtiments à l’opérateur, ou lance le simulateur MQTT pour peupler les Trust Scores.</p>
+                        </div>
+                        {% endif %}
+                    </section>
+                </div>
+            </details>
         </main>
     </div>
 
     <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
-    <script src="{% static 'js/operator_trust.js' %}?v=5"></script>
+    <script src="{% static 'js/operator_trust.js' %}?v=7"></script>
 </body>
 </html>

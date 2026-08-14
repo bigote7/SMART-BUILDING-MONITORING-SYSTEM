@@ -1,10 +1,14 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from ai_engine.energy_service import get_energy_overview
 from alerts.models import Alert
+from alerts.overview import get_alerts_overview
 from ml_engine.trust_overview import get_trust_overview
 
 from .models import Building, Floor, Room
@@ -234,6 +238,11 @@ def operator_energy(request):
                 "rooms_at_risk": 0,
                 "predicted_waste": 0,
                 "trust_blocked": 0,
+                "rooms_monitored": 0,
+                "rooms_ok": 0,
+                "energy_score": 100,
+                "energy_level": "high",
+                "energy_level_label": "Élevé",
             },
             "rooms_at_risk": [],
             "predicted_waste_rooms": [],
@@ -293,13 +302,25 @@ def operator_trust(request):
                 "offline": 0,
                 "unknown": 0,
                 "avg_score": None,
+                "health_score": 100,
                 "reliable_pct": 0,
                 "issue_pct": 0,
                 "energy_issues": 0,
+                "core_issues": 0,
                 "agents_skipped_24h": 0,
+                "alerts_avoided_pct": 0,
+                "alerts_scored_24h": 0,
+                "core_coverage_pct": 0,
+                "core_scored": 0,
+                "core_total": 0,
+                "v2_scored": 0,
+                "v2_agree_pct": None,
+                "v2_disagree": 0,
+                "priority_count": 0,
                 "bar": {"reliable": 0, "suspect": 0, "offline": 0, "unknown": 0},
             },
             "sensors": [],
+            "priority_sensors": [],
             "generated_at": timezone.now(),
             "legend": [],
         }
@@ -314,6 +335,106 @@ def operator_trust(request):
         "selected_building_id": selected_building_id,
         "overview": overview,
     })
+
+
+@login_required
+@operator_required
+def operator_alerts(request):
+    """Page unique des alertes / priorités opérateur."""
+    buildings = list(
+        Building.objects.filter(operators=request.user).distinct().order_by("name")
+    )
+    building_ids = [b.id for b in buildings]
+
+    selected_building_id = request.GET.get("building_id")
+    selected_building = None
+    if selected_building_id:
+        try:
+            selected_building_id = int(selected_building_id)
+        except (TypeError, ValueError):
+            selected_building_id = None
+        if selected_building_id in building_ids:
+            selected_building = next(
+                (b for b in buildings if b.id == selected_building_id), None
+            )
+        else:
+            selected_building_id = None
+
+    if not building_ids:
+        overview = {
+            "kpis": {
+                "open_total": 0,
+                "energy": 0,
+                "trust": 0,
+                "predicted": 0,
+                "alerts_24h": 0,
+                "occupancy": 0,
+                "high": 0,
+            },
+            "items": [],
+            "kinds": [],
+            "generated_at": timezone.now(),
+        }
+    elif selected_building_id:
+        overview = get_alerts_overview(building_id=selected_building_id)
+    else:
+        overview = get_alerts_overview(building_ids=building_ids)
+
+    return render(request, "building/operator_alerts.html", {
+        "buildings": buildings,
+        "selected_building": selected_building,
+        "selected_building_id": selected_building_id,
+        "overview": overview,
+    })
+
+
+@login_required
+@operator_required
+@require_POST
+def operator_resolve_alert(request, alert_id):
+    """Acquitte une alerte persistée (status=open) appartenant à l'opérateur."""
+    building_ids = list(
+        Building.objects.filter(operators=request.user).values_list("id", flat=True)
+    )
+    alert = get_object_or_404(
+        Alert.objects.select_related("sensor__room__floor__building"),
+        pk=alert_id,
+        sensor__room__floor__building_id__in=building_ids,
+    )
+    if alert.status == "open":
+        alert.resolve(user=request.user)
+        messages.success(
+            request,
+            "Alerte prise en charge. La condition reste surveillée jusqu’au retour à la normale.",
+        )
+    else:
+        messages.info(request, "Cette alerte est déjà résolue.")
+
+    building_id = request.POST.get("building_id") or request.GET.get("building_id")
+    next_page = (request.POST.get("next") or "").strip()
+    room_id = request.POST.get("room_id")
+    if next_page == "energy":
+        url = reverse("building:operator_energy")
+        if building_id:
+            try:
+                int(building_id)
+                url = f"{url}?building_id={building_id}"
+            except (TypeError, ValueError):
+                pass
+    elif next_page == "room" and room_id:
+        try:
+            url = reverse("sensors:operator_room_detail", args=[int(room_id)])
+        except (TypeError, ValueError):
+            url = reverse("building:operator_alerts")
+    else:
+        url = reverse("building:operator_alerts")
+        if building_id:
+            try:
+                int(building_id)
+                url = f"{url}?building_id={building_id}"
+            except (TypeError, ValueError):
+                pass
+    return redirect(url)
 
 
 @login_required

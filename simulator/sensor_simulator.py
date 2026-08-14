@@ -6,8 +6,9 @@ import paho.mqtt.client as mqtt
 BROKER = "localhost"
 PORT = 1883
 
+# Démo : Bureau 101 (seed_demo_building). mqtt_client résout via sensor_code.
 SENSOR_CODE = "TEMP_001"
-TOPIC = "building/1/room/2/temperature/TEMP_001"
+TOPIC = "building/1/room/1/temperature/TEMP_001"
 
 
 def main():

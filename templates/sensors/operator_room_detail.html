@@ -4,79 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Capteurs · {{ room.name }}</title>
+    <title>{{ room.name }} · Smart Building</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/operator_energy.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/operator_dashboard.css' %}?v=3">
-    <style>
-        body.energy-body.room-detail-page { font-family: inherit; }
-        .room-detail-page .room-detail-main .container {
-            max-width: none; padding: 0; margin: 0;
-        }
-        .room-detail-page .section-title {
-            margin-top: 0.25rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .room-detail-page .occupancy-panel {
-            margin-bottom: 1.25rem;
-            padding: 1.15rem 1.3rem;
-            border-left: 4px solid #0d9488;
-        }
-        .room-detail-page .occupancy-panel h3 {
-            margin: 0 0 0.45rem;
-            font-size: 1.05rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .room-detail-page .occupancy-panel p {
-            margin: 0 0 0.75rem;
-            color: #475569;
-            font-size: 0.9rem;
-        }
-        .room-detail-page .occupancy-empty {
-            display: flex;
-            gap: 12px;
-            align-items: flex-start;
-            color: #475569;
-            font-size: 0.92rem;
-            margin: 0;
-        }
-        .room-detail-page .occupancy-empty i {
-            color: #0d9488;
-            margin-top: 2px;
-        }
-        .room-detail-page .occupancy-chips {
-            display: flex; flex-wrap: wrap; gap: 0.4rem;
-        }
-        .room-detail-page .occupancy-chip {
-            background: #ecfdf5; color: #065f46;
-            border: 1px solid #a7f3d0; border-radius: 999px;
-            padding: 0.2rem 0.65rem; font-size: 0.8rem;
-        }
-        .room-detail-page .sensor-full-card {
-            border-top: 3px solid #2563eb;
-        }
-        .room-detail-page .sensor-status {
-            text-transform: none !important;
-        }
-        .room-detail-page .ml-analysis-box:empty,
-        .room-detail-page .ml-badge-unavailable {
-            opacity: 0.75;
-            font-size: 12px;
-        }
-        .room-detail-page .status-label-fr::first-letter {
-            text-transform: uppercase;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_room_detail.css' %}?v=4">
 </head>
-<body class="energy-body room-detail-page">
+<body class="room-detail-page">
 
     {% include "building/includes/operator_nav.html" with nav_active="room" nav_building_id=building.id %}
 
@@ -95,638 +30,429 @@
                 <a class="op-context__btn" href="{% url 'building:operator_rooms' floor.id %}">
                     <i class="fa-solid fa-door-open"></i> Pièces
                 </a>
-                <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
+                <a class="op-context__btn" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
                     <i class="fa-solid fa-bolt"></i> Énergie
                 </a>
                 <a class="op-context__btn" href="{% url 'building:operator_trust' %}?building_id={{ building.id }}">
                     <i class="fa-solid fa-heart-pulse"></i> Fiabilité
                 </a>
+                <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_alerts' %}?building_id={{ building.id }}">
+                    <i class="fa-solid fa-bell"></i> Alertes
+                </a>
             </div>
         </div>
     </section>
 
-    <main class="energy-main container-xl room-detail-main">
-        <header class="energy-header fade-in">
-            <div class="energy-header__text">
-                <h1>Capteurs · {{ room.name }}</h1>
-                <p>{{ building.name }} — étage {{ floor.number }} · supervision temps réel</p>
+    <main class="op-shell-main room-main">
+        {% if messages %}
+            {% for message in messages %}
+            <div class="op-flash" role="status">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ message }}
             </div>
-            <div class="energy-header__actions">
+            {% endfor %}
+        {% endif %}
+
+        <header class="op-head">
+            <div>
+                <h1>{{ room.name }}</h1>
+                <p>
+                    {{ building.name }} · étage {{ floor.number }}{% if room.type %} · {{ room.type }}{% endif %}
+                </p>
+            </div>
+            <div class="op-head__actions">
                 <span class="live-badge">
-                    <span class="live-badge__dot"></span> Temps réel · 3s
+                    <span class="live-badge__dot" aria-hidden="true"></span>
+                    Temps réel · 3 s
                 </span>
-                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_rooms' floor.id %}">
-                    <i class="fa-solid fa-arrow-left"></i> Retour pièces
+                <a class="op-btn op-btn--ghost" href="{% url 'building:operator_rooms' floor.id %}">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour
                 </a>
             </div>
         </header>
 
-        <div class="container">
-
-        <div class="glass-card occupancy-panel">
-            <h3><i class="fa-solid fa-user-clock" aria-hidden="true"></i> Occupation (axe 2)</h3>
-            {% if occupancy.available %}
-                <p>
-                    Profil empirique jour × heure —
-                    <strong>{{ occupancy.n_observations }}</strong> observations motion.
-                    Présence anormale si taux historique &lt; {{ occupancy.abnormal_rate|floatformat:0 }}%
-                    (min. {{ occupancy.min_samples }} échantillons / créneau).
-                </p>
-                {% if occupancy.top_slots %}
-                <div class="occupancy-chips">
-                    {% for s in occupancy.top_slots %}
-                    <span class="occupancy-chip">
-                        {{ s.day }} {{ s.hour }}h · {{ s.rate|floatformat:0 }}% (n={{ s.n }})
-                    </span>
-                    {% endfor %}
+        <section class="room-state" aria-label="État actuel de la pièce">
+            <article class="room-state__tile">
+                <span class="room-state__icon"><i class="fa-solid fa-temperature-half"></i></span>
+                <div>
+                    <small>Température</small>
+                    <strong id="room-state-temp">
+                        {% if temperature != None %}{{ temperature|floatformat:1 }} °C{% else %}—{% endif %}
+                    </strong>
                 </div>
-                {% endif %}
-            {% else %}
-                <p class="occupancy-empty">
-                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    <span>
-                        {% if occupancy.message %}{{ occupancy.message }}{% else %}Aucun profil d'occupation pour cette pièce.{% endif %}
-                        Les alertes de présence anormale s'activeront une fois l'historique motion suffisant.
-                    </span>
-                </p>
-            {% endif %}
-        </div>
+            </article>
+            <article class="room-state__tile">
+                <span class="room-state__icon"><i class="fa-solid fa-person-walking"></i></span>
+                <div>
+                    <small>Présence</small>
+                    <strong id="room-state-presence">Vide depuis {{ empty_for_label }}</strong>
+                </div>
+            </article>
+            <article class="room-state__tile {% if energy_condition_active %}is-danger{% else %}is-ok{% endif %}">
+                <span class="room-state__icon">
+                    <i class="fa-solid {% if energy_condition_active %}fa-fire{% else %}fa-leaf{% endif %}"></i>
+                </span>
+                <div>
+                    <small>Énergie</small>
+                    <strong>{% if energy_condition_active %}Gaspillage en cours{% else %}Sous contrôle{% endif %}</strong>
+                </div>
+            </article>
+            <article class="room-state__tile {% if kpis.open_alerts %}is-warn{% else %}is-ok{% endif %}">
+                <span class="room-state__icon"><i class="fa-solid fa-bell"></i></span>
+                <div>
+                    <small>Alertes ouvertes</small>
+                    <strong>{{ kpis.open_alerts }}</strong>
+                </div>
+            </article>
+        </section>
 
-        <div class="section-title">
-            <h2>Capteurs de la pièce</h2>
-        </div>
+        <section class="op-summary" id="alerts" aria-label="Résumé opérateur">
+            <div class="op-summary__title">
+                <div>
+                    <span class="op-summary__eyebrow">À retenir</span>
+                    <h2>Que doit faire l’opérateur ?</h2>
+                </div>
+                <span class="op-count {% if kpis.open_alerts %}op-count--danger{% else %}op-count--ok{% endif %}">
+                    {{ kpis.open_alerts }} alerte(s) ouverte(s)
+                </span>
+            </div>
 
-        <div id="sensor-cards" class="grid">
-            {% if sensor_cards %}
-                {% for item in sensor_cards %}
-                    <div class="sensor-full-card" id="sensor-card-{{ item.sensor.sensor_code }}">
-                        <h3>{{ item.sensor.sensor_code }}</h3>
-
-                        <div class="sensor-type-badge">
-                            {{ item.sensor.sensor_type }}
-                        </div>
-
-                        <p class="meta">
-                            <strong>Statut :</strong>
-                            <span class="sensor-status {% if item.sensor.status == 'active' %}status-active{% else %}status-inactive{% endif %}">
-                                {% if item.sensor.status == 'active' %}Actif{% elif item.sensor.status == 'inactive' %}Inactif{% else %}{{ item.sensor.status }}{% endif %}
-                            </span>
-                        </p>
-
-                        <p class="meta" id="sensor-freshness-{{ item.sensor.sensor_code }}">
-                            <strong>État communication :</strong>
-                            <span>Aucune donnée reçue</span>
-                        </p>
-
-                        <p class="meta" id="sensor-trust-{{ item.sensor.sensor_code }}">
-                            <strong>Fiabilité :</strong>
-                            {% if item.trust.trust_available %}
-                                <span class="trust-badge trust-{{ item.trust.trust_status }}"
-                                      title="{{ item.trust.trust_reasons|join:', ' }}">
-                                    {{ item.trust.trust_status_label }}
-                                    ({{ item.trust.trust_score }}/100)
-                                </span>
-                            {% else %}
-                                <span class="trust-badge trust-unknown">Non évalué</span>
-                            {% endif %}
-                        </p>
-
-                        <div class="live-value-wrapper">
-                            <div class="live-value value-{{ item.sensor.sensor_type }}" id="sensor-value-{{ item.sensor.sensor_code }}">
-                                {% if item.last_data %}
-                                    {{ item.last_data.normalized_value }} {{ item.last_data.normalized_unit }}
-                                {% else %}
-                                    --
-                                {% endif %}
-                            </div>
-
-                            <span id="ml-badge-{{ item.sensor.sensor_code }}">
-                                {% if item.ml_result %}
-                                    {% if item.ml_result.is_anomaly %}
-                                        <span class="ml-badge ml-badge-anomaly"
-                                              title="Valeur inhabituelle détectée par l'analyse avancée">
-                                            ⚠ Anomalie
-                                        </span>
-                                    {% else %}
-                                        <span class="ml-badge ml-badge-normal"
-                                              title="Analyse avancée normale">
-                                            ✓ Analyse normale
-                                        </span>
-                                    {% endif %}
-                                {% endif %}
-                            </span>
-                        </div>
-
-                        <div class="ml-analysis-box" id="ml-box-{{ item.sensor.sensor_code }}">
-                            {% if item.sensor.sensor_type == "temperature" or item.sensor.sensor_type == "humidity" or item.sensor.sensor_type == "co2" %}
-                                {% if item.ml_result %}
-                                    {% if item.ml_result.is_anomaly %}
-                                        <strong>Analyse avancée :</strong>
-                                        valeur inhabituelle détectée.
-                                    {% else %}
-                                        <strong>Analyse avancée :</strong>
-                                        comportement normal.
-                                    {% endif %}
-
-                                    {% if item.ml_result.score %}
-                                        <div class="ml-score">
-                                            Score : {{ item.ml_result.score|floatformat:4 }}
-                                        </div>
-                                    {% endif %}
-                                {% endif %}
-                            {% endif %}
-                        </div>
-
-                        {% if item.sensor.sensor_type == "temperature" or item.sensor.sensor_type == "humidity" or item.sensor.sensor_type == "co2" %}
-                            <div class="forecast-action-box" id="forecast-action-{{ item.sensor.sensor_code }}">
-                                <div class="forecast-action-header">
-                                    <div>
-                                        <strong>Prévision intelligente</strong>
-                                        <p>Estimer la valeur prévue dans la prochaine heure.</p>
-                                    </div>
-
-                                    <span class="forecast-chip">
-                                        +1h
-                                    </span>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    class="forecast-btn"
-                                    data-forecast-url="{% url 'sensors:operator_run_forecast_sensor' item.sensor.id %}"
-                                    data-sensor-id="{{ item.sensor.id }}"
-                                    data-sensor-code="{{ item.sensor.sensor_code }}"
-                                    data-sensor-type="{{ item.sensor.sensor_type }}"
-                                >
-                                    Prédire +1h
-                                </button>
-
-                                <div class="forecast-mini-result" id="forecast-mini-result-{{ item.sensor.sensor_code }}">
-                                    Aucune prédiction lancée.
-                                </div>
-                            </div>
+            <div class="op-decisions">
+                <article class="op-decision {% if situation.level == 'danger' %}is-danger{% elif situation.level == 'warning' %}is-warn{% else %}is-ok{% endif %}">
+                    <span class="op-decision__n">1</span>
+                    <div class="op-decision__icon">
+                        {% if situation.level == "danger" %}
+                        <i class="fa-solid fa-fire"></i>
+                        {% elif situation.level == "warning" %}
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        {% else %}
+                        <i class="fa-solid fa-circle-check"></i>
                         {% endif %}
+                    </div>
+                    <div>
+                        <small>Situation de la pièce</small>
+                        <h3>{{ situation.title }}</h3>
+                        <p>{{ situation.text }}</p>
+                        <strong class="op-decision__action">{{ situation.action }}</strong>
+                    </div>
+                </article>
 
-                        <div class="card-divider"></div>
+                <article class="op-decision {% if data_quality.level == 'warning' %}is-warn{% else %}is-ok{% endif %}">
+                    <span class="op-decision__n">2</span>
+                    <div class="op-decision__icon"><i class="fa-solid fa-shield"></i></div>
+                    <div>
+                        <small>Qualité des mesures</small>
+                        <h3>{{ data_quality.title }}</h3>
+                        <p>{{ data_quality.text }}</p>
+                    </div>
+                </article>
 
-                        <p class="timestamp" id="sensor-timestamp-{{ item.sensor.sensor_code }}">
-                            {% if item.last_data %}
-                                Dernière mise à jour : {{ item.last_data.timestamp|date:"Y-m-d H:i:s" }}
-                            {% else %}
-                                Dernière mise à jour : Aucune donnée
-                            {% endif %}
+                <article class="op-decision {% if alert_followup.level == 'danger' %}is-danger{% elif alert_followup.level == 'warning' %}is-warn{% else %}is-ok{% endif %}">
+                    <span class="op-decision__n">3</span>
+                    <div class="op-decision__icon"><i class="fa-solid fa-clipboard-check"></i></div>
+                    <div>
+                        <small>Suivi de l’alerte</small>
+                        <h3>{{ alert_followup.title }}</h3>
+                        <p>{{ alert_followup.text }}</p>
+                    </div>
+                </article>
+            </div>
+
+            {% if open_alerts %}
+            <ul class="op-list room-open-alerts">
+                {% for alert in open_alerts %}
+                <li class="op-item is-{{ alert.severity }}">
+                    <span class="op-item__icon" aria-hidden="true"><i class="fa-solid fa-bell"></i></span>
+                    <div class="op-item__body">
+                        <p class="op-item__title">
+                            {{ alert.category_label }}
+                            <span class="op-tag op-tag--{{ alert.severity }}">{{ alert.severity_label }}</span>
+                        </p>
+                        <p class="op-item__cause">{{ alert.message }}</p>
+                        <p class="op-item__meta">
+                            <span><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> {{ alert.recommendation }}</span>
+                            <span>{{ alert.sensor_code }}</span>
+                            <span>{{ alert.created_at|date:"d M H:i" }}</span>
                         </p>
                     </div>
+                    <div class="op-item__actions">
+                        <form method="post" action="{% url 'building:operator_resolve_alert' alert.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="building_id" value="{{ building.id }}">
+                            <input type="hidden" name="next" value="room">
+                            <input type="hidden" name="room_id" value="{{ room.id }}">
+                            <button type="submit" class="op-btn op-btn--ack">
+                                <i class="fa-solid fa-check" aria-hidden="true"></i> J’ai pris en charge
+                            </button>
+                        </form>
+                    </div>
+                </li>
                 {% endfor %}
-            {% else %}
-                <div class="empty-box">
-                    Aucun capteur trouvé dans cette pièce.
-                </div>
+            </ul>
             {% endif %}
-        </div>
 
-        <div class="section-title" style="margin-top: 40px;">
-            <h2>Alertes récentes</h2>
-        </div>
+            <p class="op-summary__note">
+                <i class="fa-solid fa-circle-info"></i>
+                <strong>Important :</strong> acquitter une alerte confirme sa prise en charge.
+                La situation redevient normale uniquement lorsque la température ou la présence change.
+            </p>
+        </section>
 
-        {% if alerts %}
-            <div class="alerts-list">
-                {% for alert in alerts %}
-                    <div class="alert-card alert-{{ alert.severity }}">
-                        <div class="alert-header">
-                            <strong>{{ alert.sensor.sensor_code }}</strong>
-                            <span class="alert-badge">{{ alert.severity }}</span>
-                            {% if alert.category %}
-                                <span class="alert-badge">{{ alert.category }}</span>
+        <section class="op-section" aria-labelledby="sensors-title">
+            <div class="op-section__head">
+                <div>
+                    <h2 id="sensors-title"><i class="fa-solid fa-microchip"></i> Capteurs en direct</h2>
+                    <p>Valeurs rafraîchies automatiquement toutes les 3 secondes.</p>
+                </div>
+                <span class="op-count">{{ sensor_cards|length }} capteur(s)</span>
+            </div>
+
+            {% if sensor_cards %}
+            <div id="sensor-cards" class="sensor-grid">
+                {% for item in sensor_cards %}
+                <article class="sensor-card sensor-card--{{ item.level }}"
+                         id="sensor-card-{{ item.sensor.sensor_code }}"
+                         data-level="{{ item.level }}">
+                    <div class="sensor-card__head">
+                        <div class="sensor-card__title">
+                            <span class="sensor-card__icon" aria-hidden="true">
+                                <i class="fa-solid {{ item.type_icon }}"></i>
+                            </span>
+                            <div>
+                                <h3>{{ item.type_label }}</h3>
+                                <p class="sensor-card__type">{{ item.sensor.sensor_code }}</p>
+                            </div>
+                        </div>
+                        <span class="badge-level badge-level--{{ item.level }}" id="sensor-level-{{ item.sensor.sensor_code }}">
+                            {% if item.level == 'reliable' %}<i class="fa-solid fa-shield"></i>
+                            {% elif item.level == 'suspect' %}<i class="fa-solid fa-triangle-exclamation"></i>
+                            {% elif item.level == 'offline' %}<i class="fa-solid fa-plug-circle-xmark"></i>
+                            {% else %}<i class="fa-solid fa-circle-question"></i>{% endif %}
+                            {{ item.level_label }}
+                        </span>
+                    </div>
+
+                    <div class="sensor-value value-{{ item.sensor.sensor_type }}" id="sensor-value-{{ item.sensor.sensor_code }}">
+                        {{ item.value_display }}
+                    </div>
+
+                    <p class="sensor-meta sensor-meta--row">
+                        <span class="fresh-pill" id="sensor-freshness-{{ item.sensor.sensor_code }}">
+                            <i class="fa-solid fa-signal"></i> En attente…
+                        </span>
+                        <span id="ml-badge-{{ item.sensor.sensor_code }}">
+                            {% if item.ml_result %}
+                                {% if item.ml_result.is_anomaly %}
+                                <span class="ml-badge ml-badge--ko"><i class="fa-solid fa-burst"></i> Anomalie</span>
+                                {% else %}
+                                <span class="ml-badge ml-badge--ok"><i class="fa-solid fa-check"></i> Analyse OK</span>
+                                {% endif %}
                             {% endif %}
-                            <span class="alert-badge">{{ alert.status }}</span>
+                        </span>
+                    </p>
+
+                    {% if item.level == 'suspect' or item.level == 'offline' %}
+                    <p class="sensor-reco" id="sensor-reco-{{ item.sensor.sensor_code }}">
+                        <i class="fa-solid fa-lightbulb"></i> {{ item.recommendation }}
+                    </p>
+                    {% else %}
+                    <p class="sensor-reco" id="sensor-reco-{{ item.sensor.sensor_code }}" hidden></p>
+                    {% endif %}
+
+                    <p class="sensor-meta sensor-updated" id="sensor-timestamp-{{ item.sensor.sensor_code }}">
+                        {% if item.last_data %}
+                            Dernière MAJ : {{ item.last_data.timestamp|date:"d M Y H:i:s" }}
+                        {% else %}
+                            Dernière MAJ : aucune donnée
+                        {% endif %}
+                    </p>
+
+                    <div class="sensor-card__foot">
+                        <div class="score-row" id="sensor-score-{{ item.sensor.sensor_code }}">
+                            {% if item.trust.trust_available %}
+                            <div class="score-gauge" title="Fiabilité de la mesure">
+                                <span style="width:{{ item.trust.trust_score }}%;background:{% if item.level == 'reliable' %}#10b981{% elif item.level == 'suspect' %}#f59e0b{% elif item.level == 'offline' %}#ef4444{% else %}#94a3b8{% endif %}"></span>
+                            </div>
+                            <span class="score-num">{{ item.trust.trust_score }}/100</span>
+                            {% else %}
+                            <div class="score-gauge"><span style="width:0%"></span></div>
+                            <span class="score-num">—</span>
+                            {% endif %}
                         </div>
 
-                        <p class="alert-message">
-                            {% if alert.agent_name %}[{{ alert.agent_name }}] {% endif %}{{ alert.message }}
-                        </p>
-
-                        <p class="alert-meta">
-                            {{ alert.created_at|date:"Y-m-d H:i" }}
-                        </p>
-
-                        <p class="alert-meta">
-                            {% if alert.status == "resolved" %}
-                                ✅ Résolue{% if alert.handled_by %} par {{ alert.handled_by.username }}{% endif %}
-                            {% elif alert.handled_by %}
-                                ✅ Traité par {{ alert.handled_by.username }}
-                            {% else %}
-                                ❌ Ouverte
-                            {% endif %}
-                        </p>
+                        {% if item.can_forecast %}
+                        <button type="button"
+                                class="op-btn op-btn--soft forecast-btn"
+                                data-forecast-url="{% url 'sensors:operator_run_forecast_sensor' item.sensor.id %}"
+                                data-sensor-code="{{ item.sensor.sensor_code }}"
+                                data-sensor-type="{{ item.sensor.sensor_type }}">
+                            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Prévoir +1 h
+                        </button>
+                        {% endif %}
                     </div>
+
+                    {% if item.can_forecast %}
+                    <p class="forecast-mini" id="forecast-mini-result-{{ item.sensor.sensor_code }}" hidden></p>
+                    {% endif %}
+                </article>
                 {% endfor %}
             </div>
-        {% else %}
-            <div class="empty-box">
-                Aucune alerte pour cette pièce.
+            {% else %}
+            <div class="op-empty">
+                <i class="fa-solid fa-microchip" aria-hidden="true"></i>
+                <h3>Aucun capteur dans cette pièce</h3>
+                <p>Ajoutez des capteurs depuis l’administration ou lancez le simulateur MQTT.</p>
             </div>
-        {% endif %}
+            {% endif %}
+        </section>
 
-    </div>
+        <details class="op-advanced">
+            <summary>
+                <span><i class="fa-solid fa-chart-simple"></i> Détails techniques</span>
+                <small>fiabilité · occupation · historique des alertes</small>
+            </summary>
+            <div class="op-advanced__body">
+
+                <section class="kpi-row" aria-label="Fiabilité des capteurs de la pièce">
+                    <article class="kpi-premium glass-card">
+                        <div class="kpi-premium__icon kpi-premium__icon--primary"><i class="fa-solid fa-microchip"></i></div>
+                        <div>
+                            <p class="kpi-premium__label">Capteurs</p>
+                            <p class="kpi-premium__value">{{ kpis.sensors_total }}</p>
+                            <p class="kpi-premium__delta">
+                                {% if kpis.avg_score != None %}score moyen {{ kpis.avg_score }}/100{% else %}santé {{ kpis.health_score }}{% endif %}
+                            </p>
+                        </div>
+                    </article>
+                    <article class="kpi-premium glass-card">
+                        <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-shield"></i></div>
+                        <div>
+                            <p class="kpi-premium__label">Fiabilité élevée</p>
+                            <p class="kpi-premium__value">{{ kpis.reliable }}</p>
+                            <p class="kpi-premium__delta">{{ kpis.reliable_pct }} % · vert</p>
+                        </div>
+                    </article>
+                    <article class="kpi-premium glass-card">
+                        <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div>
+                            <p class="kpi-premium__label">Fiabilité moyenne</p>
+                            <p class="kpi-premium__value">{{ kpis.suspect }}</p>
+                            <p class="kpi-premium__delta">suspect · jaune</p>
+                        </div>
+                    </article>
+                    <article class="kpi-premium glass-card">
+                        <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-plug-circle-xmark"></i></div>
+                        <div>
+                            <p class="kpi-premium__label">Fiabilité basse</p>
+                            <p class="kpi-premium__value">{{ kpis.offline }}</p>
+                            <p class="kpi-premium__delta">hors service · rouge</p>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="legend-row">
+                    <article class="legend-card glass-card">
+                        <h2><i class="fa-solid fa-palette"></i> Niveaux de fiabilité</h2>
+                        <p>Score 0–100 attribué à chaque capteur d’après ses mesures.</p>
+                        <ul class="legend-list">
+                            <li>
+                                <span class="level-dot level-dot--reliable"></span>
+                                <span class="badge-level badge-level--reliable"><i class="fa-solid fa-shield"></i> Élevée</span>
+                                Score ≥ 70 — signal fiable, agents actifs
+                            </li>
+                            <li>
+                                <span class="level-dot level-dot--suspect"></span>
+                                <span class="badge-level badge-level--suspect"><i class="fa-solid fa-triangle-exclamation"></i> Moyenne</span>
+                                Score 40–69 — vérifier le capteur
+                            </li>
+                            <li>
+                                <span class="level-dot level-dot--offline"></span>
+                                <span class="badge-level badge-level--offline"><i class="fa-solid fa-plug-circle-xmark"></i> Basse</span>
+                                Score &lt; 40 — intervention prioritaire
+                            </li>
+                        </ul>
+                    </article>
+
+                    <article class="occupancy-card glass-card">
+                        <h2><i class="fa-solid fa-user-clock"></i> Occupation habituelle</h2>
+                        {% if occupancy.available %}
+                        <p>
+                            Profil jour × heure calculé sur
+                            <strong>{{ occupancy.n_observations }}</strong> mesures de présence.
+                        </p>
+                        {% if occupancy.top_slots %}
+                        <div class="occupancy-chips">
+                            {% for s in occupancy.top_slots %}
+                            <span class="occupancy-chip">{{ s.day }} {{ s.hour }}h · {{ s.rate|floatformat:0 }} %</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% else %}
+                        <p>{{ occupancy.message|default:"Aucun profil d'occupation pour cette pièce." }}</p>
+                        {% endif %}
+                    </article>
+                </section>
+
+                <section aria-label="Historique des alertes">
+                    <div class="op-section__head">
+                        <div>
+                            <h2><i class="fa-solid fa-clock-rotate-left"></i> Historique des alertes</h2>
+                            <p>15 dernières alertes de la pièce, ouvertes ou résolues.</p>
+                        </div>
+                        <span class="op-count">{{ kpis.alerts_total }} au total</span>
+                    </div>
+                    {% if alerts %}
+                    <ul class="op-list">
+                        {% for alert in alerts %}
+                        <li class="op-item is-{{ alert.severity }}">
+                            <span class="op-item__icon" aria-hidden="true"><i class="fa-solid fa-bell"></i></span>
+                            <div class="op-item__body">
+                                <p class="op-item__title">
+                                    {{ alert.category_label }}
+                                    <span class="op-tag op-tag--{{ alert.severity }}">{{ alert.severity_label }}</span>
+                                    <span class="op-tag {% if alert.status == 'open' %}op-tag--live{% else %}op-tag--done{% endif %}">{{ alert.status_label }}</span>
+                                </p>
+                                <p class="op-item__cause">{{ alert.message }}</p>
+                                <p class="op-item__meta">
+                                    <span>{{ alert.sensor_code }}</span>
+                                    <span>{{ alert.created_at|date:"d M Y H:i" }}</span>
+                                    {% if alert.handled_by %}<span>Pris en charge par {{ alert.handled_by }}</span>{% endif %}
+                                </p>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="op-empty">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <h3>Aucune alerte enregistrée</h3>
+                        <p>Cette pièce n’a jamais déclenché d’alerte.</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+        </details>
     </main>
 
-    <div id="forecast-modal" class="forecast-modal hidden">
-        <div class="forecast-modal-content">
+    <div id="forecast-modal" class="forecast-modal hidden" aria-hidden="true">
+        <div class="forecast-modal-content" role="dialog" aria-modal="true" aria-labelledby="forecast-modal-title">
             <div class="forecast-modal-header">
                 <div>
                     <h3 id="forecast-modal-title">Prévision +1h</h3>
                     <p id="forecast-modal-subtitle">Résultat de prédiction</p>
                 </div>
-
-                <button type="button" class="forecast-modal-close" id="forecast-modal-close">
-                    ×
-                </button>
+                <button type="button" class="forecast-modal-close" id="forecast-modal-close" aria-label="Fermer">×</button>
             </div>
-
-            <div id="forecast-modal-body" class="forecast-modal-body">
-                Prédiction en cours...
-            </div>
+            <div id="forecast-modal-body" class="forecast-modal-body">Prédiction en cours…</div>
         </div>
     </div>
 
-    <script>
-        const ML_SENSOR_TYPES = ["temperature", "humidity", "co2"];
-        const FORECAST_SENSOR_TYPES = ["temperature", "humidity", "co2"];
-
-        function formatSensorValue(sensor) {
-            if (sensor.value === null || sensor.value === undefined) {
-                return "--";
-            }
-
-            if (sensor.sensor_type === "motion") {
-                return Number(sensor.value) === 1 ? "Détecté" : "Aucun mouvement";
-            }
-
-            if (sensor.sensor_type === "smoke") {
-                return Number(sensor.value) === 1 ? "Fumée détectée" : "Aucune fumée";
-            }
-
-            const numericValue = Number(sensor.value);
-            const formattedValue = Number.isNaN(numericValue)
-                ? sensor.value
-                : numericValue.toFixed(2);
-
-            return sensor.unit ? `${formattedValue} ${sensor.unit}` : formattedValue;
+    <script id="room-detail-meta" type="application/json">
+        {
+            "dataUrl": "{% url 'sensors:room_sensor_data_json' room.id %}",
+            "csrfToken": "{{ csrf_token }}"
         }
-
-        function formatTimestamp(timestamp) {
-            if (!timestamp) {
-                return "Dernière mise à jour : Aucune donnée";
-            }
-
-            return `Dernière mise à jour : ${new Date(timestamp).toLocaleString()}`;
-        }
-
-        function formatFreshness(sensor) {
-            const message = sensor.freshness_message || "Aucune donnée reçue";
-            return `<span>${message}</span>`;
-        }
-
-        function updateStatusElement(statusElement, status) {
-            const labels = { active: "Actif", inactive: "Inactif" };
-            statusElement.textContent = labels[status] || status || "—";
-            statusElement.classList.remove("status-active", "status-inactive");
-
-            if (status === "active") {
-                statusElement.classList.add("status-active");
-            } else {
-                statusElement.classList.add("status-inactive");
-            }
-        }
-
-        function buildTrustBadge(sensor) {
-            if (!sensor.trust_available) {
-                return `
-                    <strong>Fiabilité :</strong>
-                    <span class="trust-badge trust-unknown">Non évalué</span>
-                `;
-            }
-
-            const reasons = (sensor.trust_reasons || []).join(", ");
-            return `
-                <strong>Fiabilité :</strong>
-                <span class="trust-badge trust-${sensor.trust_status}" title="${reasons}">
-                    ${sensor.trust_status_label} (${sensor.trust_score}/100)
-                </span>
-            `;
-        }
-
-        function buildMlBadge(sensor) {
-            if (!ML_SENSOR_TYPES.includes(sensor.sensor_type)) {
-                return "";
-            }
-
-            if (!sensor.ml_available) {
-                return "";
-            }
-
-            if (sensor.ml_is_anomaly) {
-                return `
-                    <span class="ml-badge ml-badge-anomaly"
-                          title="Valeur inhabituelle détectée par l'analyse avancée">
-                        ⚠ Anomalie
-                    </span>
-                `;
-            }
-
-            return `
-                <span class="ml-badge ml-badge-normal"
-                      title="Analyse avancée normale">
-                    ✓ Analyse normale
-                </span>
-            `;
-        }
-
-        function buildMlBox(sensor) {
-            if (!ML_SENSOR_TYPES.includes(sensor.sensor_type)) {
-                return "";
-            }
-
-            if (!sensor.ml_available) {
-                return "";
-            }
-
-            const scoreHtml = sensor.ml_score !== null && sensor.ml_score !== undefined
-                ? `<div class="ml-score">Score : ${Number(sensor.ml_score).toFixed(4)}</div>`
-                : "";
-
-            if (sensor.ml_is_anomaly) {
-                return `
-                    <strong>Analyse avancée :</strong>
-                    valeur inhabituelle détectée.
-                    ${scoreHtml}
-                `;
-            }
-
-            return `
-                <strong>Analyse avancée :</strong>
-                comportement normal.
-                ${scoreHtml}
-            `;
-        }
-
-        function fetchRoomData() {
-            fetch("{% url 'sensors:room_sensor_data_json' room.id %}")
-                .then(response => response.json())
-                .then(data => {
-                    data.forEach((sensor) => {
-                        const valueElement = document.getElementById(`sensor-value-${sensor.sensor_code}`);
-                        const timestampElement = document.getElementById(`sensor-timestamp-${sensor.sensor_code}`);
-                        const freshnessElement = document.getElementById(`sensor-freshness-${sensor.sensor_code}`);
-                        const trustElement = document.getElementById(`sensor-trust-${sensor.sensor_code}`);
-                        const cardElement = document.getElementById(`sensor-card-${sensor.sensor_code}`);
-                        const mlBadgeElement = document.getElementById(`ml-badge-${sensor.sensor_code}`);
-                        const mlBoxElement = document.getElementById(`ml-box-${sensor.sensor_code}`);
-
-                        if (!cardElement || !valueElement || !timestampElement || !freshnessElement) {
-                            return;
-                        }
-
-                        const statusElement = cardElement.querySelector(".sensor-status");
-
-                        valueElement.textContent = formatSensorValue(sensor);
-                        timestampElement.textContent = formatTimestamp(sensor.timestamp);
-                        freshnessElement.innerHTML = `<strong>État communication :</strong> ${formatFreshness(sensor)}`;
-
-                        if (trustElement) {
-                            trustElement.innerHTML = buildTrustBadge(sensor);
-                        }
-
-                        if (statusElement) {
-                            updateStatusElement(statusElement, sensor.status);
-                        }
-
-                        if (mlBadgeElement) {
-                            mlBadgeElement.innerHTML = buildMlBadge(sensor);
-                        }
-
-                        if (mlBoxElement) {
-                            mlBoxElement.innerHTML = buildMlBox(sensor);
-                        }
-                    });
-                })
-                .catch(error => {
-                    console.error("Erreur lors du chargement des données :", error);
-                });
-        }
-
-        function getCookie(name) {
-            let cookieValue = null;
-
-            if (document.cookie && document.cookie !== "") {
-                const cookies = document.cookie.split(";");
-
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-
-                    if (cookie.substring(0, name.length + 1) === (name + "=")) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-
-            return cookieValue;
-        }
-
-        function openForecastModal(title, subtitle, bodyHtml) {
-            const modal = document.getElementById("forecast-modal");
-            const modalTitle = document.getElementById("forecast-modal-title");
-            const modalSubtitle = document.getElementById("forecast-modal-subtitle");
-            const modalBody = document.getElementById("forecast-modal-body");
-
-            modalTitle.textContent = title;
-            modalSubtitle.textContent = subtitle;
-            modalBody.innerHTML = bodyHtml;
-
-            modal.classList.remove("hidden");
-        }
-
-        function closeForecastModal() {
-            const modal = document.getElementById("forecast-modal");
-            modal.classList.add("hidden");
-        }
-
-        function formatForecastTarget(sensorType) {
-            if (sensorType === "temperature") {
-                return "Température";
-            }
-
-            if (sensorType === "humidity") {
-                return "Humidité";
-            }
-
-            if (sensorType === "co2") {
-                return "CO₂";
-            }
-
-            return sensorType;
-        }
-
-        function buildForecastSuccessHtml(result) {
-            const predictedValue = Number(result.predicted_value).toFixed(2);
-            const targetLabel = formatForecastTarget(result.target);
-
-            return `
-                <div class="forecast-result-card forecast-success">
-                    <div class="forecast-result-label">
-                        ${targetLabel} prévue dans la prochaine heure
-                    </div>
-
-                    <div class="forecast-result-value">
-                        ${predictedValue} ${result.predicted_unit || ""}
-                    </div>
-
-                    <div class="forecast-result-meta">
-                        Capteur : <strong>${result.sensor_code}</strong>
-                    </div>
-
-                    <div class="forecast-result-meta">
-                        Horizon : <strong>+1 heure</strong>
-                    </div>
-
-                    <div class="forecast-result-meta">
-                        Date prévue : <strong>${new Date(result.prediction_for).toLocaleString()}</strong>
-                    </div>
-
-                    <div class="forecast-advice">
-                        Cette prédiction est une aide à la décision. Elle doit être interprétée avec les données temps réel et les alertes récentes.
-                    </div>
-                </div>
-            `;
-        }
-
-        function buildForecastErrorHtml(message) {
-            return `
-                <div class="forecast-result-card forecast-error">
-                    <div class="forecast-result-label">
-                        Prévision non disponible
-                    </div>
-
-                    <p>${message}</p>
-
-                    <div class="forecast-advice">
-                        Vérifiez que le modèle est entraîné, que le capteur est actif et que l'historique récent contient assez de données.
-                    </div>
-                </div>
-            `;
-        }
-
-        function runForecastForSensor(button) {
-            const forecastUrl = button.dataset.forecastUrl;
-            const sensorCode = button.dataset.sensorCode;
-            const sensorType = button.dataset.sensorType;
-
-            const miniResult = document.getElementById(`forecast-mini-result-${sensorCode}`);
-
-            button.disabled = true;
-            button.textContent = "Prédiction...";
-            miniResult.innerHTML = "Calcul de la prévision en cours...";
-
-            openForecastModal(
-                `Prévision ${formatForecastTarget(sensorType)}`,
-                `Capteur ${sensorCode}`,
-                `
-                    <div class="forecast-loading">
-                        Calcul de la prédiction dans la prochaine heure...
-                    </div>
-                `
-            );
-
-            fetch(forecastUrl, {
-                method: "POST",
-                headers: {
-                    "X-CSRFToken": getCookie("csrftoken"),
-                    "Content-Type": "application/json"
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                button.disabled = false;
-                button.textContent = "Prédire +1h";
-
-                if (data.status !== "success") {
-                    const errorHtml = buildForecastErrorHtml(data.message || "Erreur inconnue.");
-
-                    miniResult.innerHTML = "Prévision non disponible.";
-
-                    openForecastModal(
-                        `Prévision ${formatForecastTarget(sensorType)}`,
-                        `Capteur ${sensorCode}`,
-                        errorHtml
-                    );
-
-                    return;
-                }
-
-                if (!data.result || !data.result.created) {
-                    const reason = data.result ? data.result.reason : "Aucun résultat retourné.";
-                    const errorHtml = buildForecastErrorHtml(reason);
-
-                    miniResult.innerHTML = `Non disponible : ${reason}`;
-
-                    openForecastModal(
-                        `Prévision ${formatForecastTarget(sensorType)}`,
-                        `Capteur ${sensorCode}`,
-                        errorHtml
-                    );
-
-                    return;
-                }
-
-                const successHtml = buildForecastSuccessHtml(data.result);
-
-                miniResult.innerHTML = `
-                    Prévision +1h :
-                    <strong>
-                        ${Number(data.result.predicted_value).toFixed(2)} ${data.result.predicted_unit || ""}
-                    </strong>
-                `;
-
-                openForecastModal(
-                    `Prévision ${formatForecastTarget(sensorType)}`,
-                    `Capteur ${sensorCode}`,
-                    successHtml
-                );
-            })
-            .catch(error => {
-                button.disabled = false;
-                button.textContent = "Prédire +1h";
-
-                miniResult.innerHTML = "Erreur pendant la prédiction.";
-
-                openForecastModal(
-                    `Prévision ${formatForecastTarget(sensorType)}`,
-                    `Capteur ${sensorCode}`,
-                    buildForecastErrorHtml(error)
-                );
-            });
-        }
-
-        document.querySelectorAll(".forecast-btn").forEach((button) => {
-            button.addEventListener("click", function () {
-                runForecastForSensor(this);
-            });
-        });
-
-        document.getElementById("forecast-modal-close").addEventListener("click", closeForecastModal);
-
-        document.getElementById("forecast-modal").addEventListener("click", function (event) {
-            if (event.target.id === "forecast-modal") {
-                closeForecastModal();
-            }
-        });
-
-        fetchRoomData();
-        setInterval(fetchRoomData, 3000);
     </script>
     <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
-
+    <script src="{% static 'js/operator_room_detail.js' %}?v=3"></script>
 </body>
 </html>

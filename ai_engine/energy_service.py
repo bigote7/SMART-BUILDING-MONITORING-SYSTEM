@@ -7,6 +7,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from alerts.models import Alert
+from alerts.recommendations import recommend_action
 
 from .energy_logic import (
     get_empty_for_seconds,
@@ -47,6 +48,13 @@ def _serialize_alert(alert):
         "status": alert.status,
         "message": alert.message,
         "agent_name": alert.agent_name,
+        "recommendation": recommend_action(
+            kind="energy_forecast"
+            if alert.agent_name == "EnergyForecastAgent"
+            else "energy_detected",
+            agent_name=alert.agent_name,
+            category=alert.category,
+        ),
         "created_at": alert.created_at.isoformat(),
         "resolved_at": alert.resolved_at.isoformat() if alert.resolved_at else None,
         "room_id": alert.sensor.room_id,
@@ -83,6 +91,11 @@ def _room_base_payload(room, open_alert=None, at_risk_now=False):
                 if at_risk_now and temp is not None
                 else "Surveillance énergétique"
             )
+        ),
+        "recommendation": (
+            recommend_action(kind="energy_detected")
+            if (open_alert or at_risk_now)
+            else None
         ),
     }
 
@@ -194,6 +207,8 @@ def get_energy_overview(building_id=None, building_ids=None):
             payload = _attach_prediction(payload, pred, risk_threshold)
             if pred and pred.get("blocked_by_trust"):
                 anticipation["blocked_by_trust"] += 1
+            if payload.get("predicted_waste") and not payload.get("recommendation"):
+                payload["recommendation"] = recommend_action(kind="energy_forecast")
 
         rooms_monitored.append(payload)
 
@@ -207,6 +222,7 @@ def get_energy_overview(building_id=None, building_ids=None):
                 f"Risque anticipé (~{demo.get('horizon_minutes')} min) : "
                 f"proba {proba:.0%}, T prévue {demo.get('temp_pred')}°C"
             )
+            demo["recommendation"] = recommend_action(kind="energy_forecast")
             predicted_waste.append(demo)
 
     anticipation["predicted_count"] = sum(
@@ -237,16 +253,43 @@ def get_energy_overview(building_id=None, building_ids=None):
         for row in top_rooms
     ]
 
+    rooms_monitored_n = len(rooms_monitored)
+    open_n = len(open_alerts)
+    risk_n = len(rooms_at_risk)
+    pred_n = anticipation["predicted_count"]
+    # Score énergie 0–100 : pénalise alertes ouvertes, risques détectés et anticipés.
+    energy_score = max(
+        0,
+        min(
+            100,
+            100 - risk_n * 14 - open_n * 8 - pred_n * 6,
+        ),
+    )
+    if energy_score >= 80:
+        energy_level = "high"
+        energy_level_label = "Élevé"
+    elif energy_score >= 50:
+        energy_level = "medium"
+        energy_level_label = "Moyen"
+    else:
+        energy_level = "low"
+        energy_level_label = "Bas"
+
     return {
         "generated_at": now.isoformat(),
         "building_id": building_id,
         "kpis": {
-            "open_alerts": len(open_alerts),
+            "open_alerts": open_n,
             "alerts_24h": alerts_24h,
             "alerts_7d": alerts_7d,
-            "rooms_at_risk": len(rooms_at_risk),
-            "predicted_waste": anticipation["predicted_count"],
+            "rooms_at_risk": risk_n,
+            "predicted_waste": pred_n,
             "trust_blocked": anticipation["blocked_by_trust"],
+            "rooms_monitored": rooms_monitored_n,
+            "rooms_ok": max(0, rooms_monitored_n - risk_n),
+            "energy_score": energy_score,
+            "energy_level": energy_level,
+            "energy_level_label": energy_level_label,
         },
         "rooms_at_risk": rooms_at_risk,
         "predicted_waste_rooms": predicted_waste,

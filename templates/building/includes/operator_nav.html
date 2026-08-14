@@ -44,6 +44,13 @@
                 <span>Fiabilité</span>
             </a>
 
+            <a href="{% if bid %}{% url 'building:operator_alerts' %}?building_id={{ bid }}{% else %}{% url 'building:operator_alerts' %}{% endif %}"
+               class="op-nav-link{% if active == 'alerts' %} is-active{% endif %}"
+               {% if active == 'alerts' %}aria-current="page"{% endif %}>
+                <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                <span>Alertes</span>
+            </a>
+
             {% if bid %}
             <a href="{% url 'building:operator_floors' bid %}"
                class="op-nav-link{% if active == 'floors' or active == 'rooms' or active == 'room' %} is-active{% endif %}"

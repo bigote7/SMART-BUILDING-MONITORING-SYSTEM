@@ -4,6 +4,8 @@ from django.utils import timezone
 
 from sensors.models import Sensor
 
+from alerts.recommendations import recommend_action
+
 from .trust_metrics import get_alerts_avoidance_metrics
 from .trust_rules import TRUST_CORE_TYPES
 from .trust_scoring import status_label
@@ -113,16 +115,16 @@ def get_trust_overview(building_id=None, building_ids=None):
         st = status if status in counts else "unknown"
         if st == "offline":
             action_label = "Intervention"
-            action_hint = "Capteur hors service — vérifier branchement / remplacement"
+            action_hint = recommend_action(kind="trust", trust_status="offline")
         elif st == "suspect":
             action_label = "Vérifier"
-            action_hint = "Signal douteux — inspecter la pièce avant de faire confiance"
+            action_hint = recommend_action(kind="trust", trust_status="suspect")
         elif v2_disagree:
             action_label = "Comparer"
-            action_hint = "V1 et V2 divergent — V1 reste le gate agents"
+            action_hint = recommend_action(kind="trust_diverge")
         else:
             action_label = "Voir pièce"
-            action_hint = "Données utilisables"
+            action_hint = recommend_action(kind="trust", trust_status="reliable")
 
         rows.append(
             {
@@ -155,6 +157,7 @@ def get_trust_overview(building_id=None, building_ids=None):
                 "is_core": is_core,
                 "action_label": action_label,
                 "action_hint": action_hint,
+                "recommendation": action_hint,
                 "priority": {"offline": 0, "suspect": 1, "unknown": 2, "reliable": 3}.get(
                     st, 9
                 ),
@@ -176,6 +179,20 @@ def get_trust_overview(building_id=None, building_ids=None):
     issue_pct = (
         round(100 * (counts["suspect"] + counts["offline"]) / total) if total else 0
     )
+    # Score flotte pondéré : fiable=100, suspect=55, unknown=40, hors service=10.
+    health_score = (
+        round(
+            (
+                100 * counts["reliable"]
+                + 55 * counts["suspect"]
+                + 40 * counts["unknown"]
+                + 10 * counts["offline"]
+            )
+            / total
+        )
+        if total
+        else 100
+    )
     bar = {
         "reliable": round(100 * counts["reliable"] / total) if total else 0,
         "suspect": round(100 * counts["suspect"] / total) if total else 0,
@@ -195,6 +212,7 @@ def get_trust_overview(building_id=None, building_ids=None):
             "offline": counts["offline"],
             "unknown": counts["unknown"],
             "avg_score": round(score_sum / scored_n) if scored_n else None,
+            "health_score": health_score,
             "reliable_pct": reliable_pct,
             "issue_pct": issue_pct,
             "energy_issues": energy_issues,

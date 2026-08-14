@@ -201,12 +201,15 @@ Services utiles en parallèle (selon le besoin) :
 # Client MQTT
 python mqtt_client.py
 
-# Worker Celery
-celery -A smart_building worker -l info
+# Worker Celery (Windows : --pool=solo)
+celery -A smart_building worker -l info --pool=solo
 
-# Celery Beat
+# Celery Beat — déclenche Trust / énergie / occupation automatiquement
 celery -A smart_building beat -l info
 ```
+
+Redis doit tourner (`CELERY_BROKER_URL` dans `.env`). Sans worker + beat,
+Trust / anticipation / profils restent manuels (`manage.py …`).
 
 L’interface est disponible sur http://127.0.0.1:8000/
 
@@ -258,7 +261,24 @@ multi-capteurs, et prédit conjointement la température et l'occupation futures
 ```powershell
 py -3.11 manage.py train_energy_waste            # entraîner, comparer, publier
 py -3.11 manage.py train_energy_waste --source both --days 45
-py -3.11 manage.py anticipate_energy_waste       # alertes préventives
+py -3.11 manage.py anticipate_energy_waste       # alertes préventives (manuel)
+```
+
+Automatisation (Celery Beat, Redis requis) :
+
+| Tâche | Intervalle | Rôle |
+|---|---|---|
+| `ml_engine.tasks.tick_live_sensors_task` | 2 min | mesures fraîches (« Dernière MAJ ») si pas de MQTT |
+| `ml_engine.tasks.refresh_trust_scores_task` | 10 min | Trust Score de tous les capteurs actifs |
+| `ml_engine.tasks.anticipate_energy_waste_task` | 15 min | alertes préventives gaspillage 2 h |
+| `ml_engine.tasks.refresh_occupancy_profiles_task` | 15 min | profils occupation jour × heure |
+
+```powershell
+celery -A smart_building worker -l info --pool=solo
+celery -A smart_building beat -l info
+
+# Sans Celery : rafraîchir les mesures une fois
+py -3.11 manage.py tick_live_sensors
 ```
 
 - Notebook : `05_energy_waste_anticipation.ipynb`
@@ -267,3 +287,51 @@ py -3.11 manage.py anticipate_energy_waste       # alertes préventives
   `energy_waste_multitask.joblib`
 - API : `/api/energy/overview/` (état + prédictions), `/api/energy/model/`
   (carte modèle + comparaison)
+
+---
+
+## Démo opérateur (salles, historique, alertes)
+
+Compte : `operateur` / `Operateur123!`
+
+```powershell
+# Enrichit le bâtiment existant (idempotent) : 2 étages, 4 salles, capteurs, 3 jours
+py -3.11 manage.py seed_demo_building
+
+# 7 jours d'historique
+py -3.11 manage.py seed_demo_building --days 7
+
+# Régénère uniquement les mesures des salles démo (ne wipe PAS toute la base)
+py -3.11 manage.py seed_demo_building --reset-data
+```
+
+Salles créées / réutilisées :
+
+| Salle | Étages | Capteurs | Scénario démo |
+|---|---|---|---|
+| Bureau 101 | 1 | `TEMP_001`, `MOTION_001`, `HUM_001`, `CO2_001`, `LIGHT_001` | série normale + MQTT live |
+| Réunion 102 | 1 | `TEMP_102` … `LIGHT_102` | gaspillage (vide + T > 26 °C) + alerte énergie |
+| Openspace 201 | 2 | `TEMP_201` … `LIGHT_201` | humidité figée → Trust suspect |
+| Classe 202 | 2 | `TEMP_202` … `LIGHT_202` | alerte occupation |
+
+Puis, pour le live MQTT (Bureau 101 uniquement) :
+
+```powershell
+python mqtt_client.py
+python simulator/sensor_simulator.py   # TEMP_001
+python simulator/sensor_move.py        # MOTION_001
+python simulator/sensor_humidity.py    # HUM_001
+python simulator/sensor_co2.py         # CO2_001
+python simulator/sensor_light.py       # LIGHT_001
+```
+
+Pour simuler une autre salle, change `SENSOR_CODE` et `TOPIC` dans le simulateur
+(ex. `TEMP_102` → `building/<id>/room/<id>/temperature/TEMP_102`). Le client MQTT
+résout le capteur par `sensor_code`, donc le topic est surtout indicatif.
+
+Alertes (bouton **Résoudre** sur les alertes persistées `open`) :
+http://127.0.0.1:8000/building/operator/alerts/
+
+Pour que Trust / anticipation / occupation se mettent à jour seuls : Redis +
+`celery -A smart_building worker -l info --pool=solo` et
+`celery -A smart_building beat -l info`.

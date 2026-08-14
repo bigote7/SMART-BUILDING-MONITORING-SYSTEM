@@ -43,6 +43,22 @@
     return String(meta.roomDetailBase || "").replace("999999999", String(id));
   }
 
+  function resolveAlertForm(alertId) {
+    const action = String(meta.resolveAlertBase || "/building/operator/alerts/999999999/resolve/")
+      .replace("999999999", String(alertId));
+    const csrf = escapeHtml(meta.csrfToken || "");
+    const buildingId = meta.selectedBuildingId != null ? String(meta.selectedBuildingId) : "";
+    return `
+      <form method="post" action="${escapeHtml(action)}" class="energy-resolve-form">
+        <input type="hidden" name="csrfmiddlewaretoken" value="${csrf}">
+        ${buildingId ? `<input type="hidden" name="building_id" value="${escapeHtml(buildingId)}">` : ""}
+        <input type="hidden" name="next" value="energy">
+        <button type="submit" class="btn-energy btn-energy--ghost" aria-label="Prendre en charge l'alerte">
+          <i class="fa-solid fa-check" aria-hidden="true"></i> J’ai pris en charge
+        </button>
+      </form>`;
+  }
+
   function formatDate(iso) {
     if (!iso) return "—";
     try {
@@ -63,6 +79,37 @@
     if (s === "high") return "high";
     if (s === "low") return "low";
     return "medium";
+  }
+
+  function severityLabel(sev) {
+    const s = severityClass(sev);
+    if (s === "high") return "Élevée";
+    if (s === "low") return "Basse";
+    return "Moyenne";
+  }
+
+  function severityIcon(sev) {
+    const s = severityClass(sev);
+    if (s === "high") return "fa-fire";
+    if (s === "low") return "fa-leaf";
+    return "fa-clock";
+  }
+
+  function riskStatus(room) {
+    if (room.alert_id || room.at_risk_now) {
+      return { key: "detected", label: "Gaspillage détecté", icon: "fa-fire" };
+    }
+    if (room.predicted_waste) {
+      return { key: "predicted", label: "Risque anticipé", icon: "fa-wand-magic-sparkles" };
+    }
+    return { key: "watch", label: "Surveillance", icon: "fa-eye" };
+  }
+
+  function trustLevelLabel(status) {
+    if (status === "reliable") return "Fiabilité élevée";
+    if (status === "suspect") return "Fiabilité moyenne";
+    if (status === "offline") return "Fiabilité basse";
+    return status || "Non évalué";
   }
 
   function hideSkeleton() {
@@ -93,12 +140,12 @@
   }
 
   function setGauge() {
-    const risk = Number(kpis.rooms_at_risk) || 0;
-    const open = Number(kpis.open_alerts) || 0;
-    const score = Math.max(0, Math.min(100, 100 - risk * 12 - open * 8));
+    const score = Number(kpis.energy_score != null ? kpis.energy_score : 100);
     const scoreEl = document.getElementById("energy-score");
+    const hintEl = document.getElementById("energy-score-hint");
     const fg = document.getElementById("gauge-fg");
     if (scoreEl) animateCount(scoreEl, score, 900);
+    if (hintEl) hintEl.textContent = String(score);
     if (fg) {
       const circ = 2 * Math.PI * 52;
       fg.style.strokeDasharray = String(circ);
@@ -107,7 +154,9 @@
         score >= 80 ? COLORS.success : score >= 50 ? COLORS.warning : COLORS.danger;
     }
     const normalEl = document.getElementById("stat-normal");
-    if (normalEl) normalEl.textContent = score >= 80 ? "OK" : "À surveiller";
+    if (normalEl && kpis.rooms_ok != null) {
+      normalEl.textContent = String(kpis.rooms_ok);
+    }
   }
 
   function populateFloorFilter() {
@@ -169,57 +218,64 @@
     const sev = severityClass(room.severity);
     const temp =
       room.temperature == null ? "—°C" : `${Number(room.temperature).toFixed(1)}°C`;
-    const emptyLabel = room.empty_for_label || (room.empty_for_seconds != null ? `${room.empty_for_seconds}s` : "—");
-    const occClass = room.is_empty ? "is-empty" : "is-busy";
-    const occText = room.is_empty ? "Vide" : "Occupée / récente";
-    const alertLine = room.alert_id
-      ? `Alerte #${room.alert_id} ouverte`
-      : room.predicted_waste
-        ? "Risque anticipé (pas encore d’alerte)"
-        : "Condition détectée (pas encore d’alerte persistée)";
+    const emptyLabel =
+      room.empty_for_label ||
+      (room.empty_for_seconds != null ? `${room.empty_for_seconds}s` : "—");
+    const status = riskStatus(room);
+    const proba =
+      room.waste_proba != null ? Math.round(Number(room.waste_proba) * 100) : null;
 
-    const proba = room.waste_proba != null ? Math.round(Number(room.waste_proba) * 100) : null;
-    const predBadge = proba != null
-      ? `<span class="pred-badge ${room.predicted_waste ? "is-hot" : ""}">Anticipé ${proba}% · T→ ${room.temp_pred != null ? Number(room.temp_pred).toFixed(1) + "°C" : "—"}</span>`
-      : "";
-    const trustBadge = room.trust_status_label
-      ? `<span class="trust-chip trust-${escapeHtml(room.trust_status || "unknown")}">${escapeHtml(room.trust_status_label)}${room.trust_score != null ? " (" + room.trust_score + ")" : ""}</span>`
-      : "";
+    let why = "";
+    if (room.at_risk_now || room.alert_id) {
+      why = `Vide depuis ${emptyLabel} · ${temp}`;
+    } else if (room.predicted_waste && proba != null) {
+      why = `Risque ~${proba}% · T prévue ${
+        room.temp_pred != null ? Number(room.temp_pred).toFixed(1) + "°C" : "—"
+      }`;
+    } else {
+      why = `${temp} · Absence ${emptyLabel}`;
+    }
+
+    const trustHint =
+      room.trust_status && room.trust_status !== "reliable"
+        ? `<span class="room-card-lite__trust trust-${escapeHtml(room.trust_status)}">${escapeHtml(
+            trustLevelLabel(room.trust_status)
+          )}</span>`
+        : "";
+
+    const actionHint = room.alert_id
+      ? "Alerte ouverte — prenez en charge après vérification"
+      : room.at_risk_now
+        ? "Condition active — vérifier climatisation / fenêtres"
+        : room.predicted_waste
+          ? "Surveiller dans les prochaines heures"
+          : "Surveillance";
 
     return `
-      <article class="room-card glass-card is-${sev}" role="listitem" style="animation-delay:${index * 40}ms">
-        <div class="room-card__top">
-          <div class="room-card__title">
-            <span class="room-card__icon" aria-hidden="true"><i class="fa-solid fa-door-open"></i></span>
-            <div>
-              <h3>${escapeHtml(room.room_name || "Pièce")}</h3>
-              <small>#${room.room_id} · Étage ${room.floor_number ?? "—"}</small>
-            </div>
+      <article class="room-card room-card-lite glass-card is-${sev} status-${status.key}" role="listitem" style="animation-delay:${index * 40}ms">
+        <div class="room-card-lite__top">
+          <div>
+            <h3>${escapeHtml(room.room_name || "Pièce")}</h3>
+            <small>Étage ${room.floor_number ?? "—"}</small>
           </div>
-          <span class="severity-badge ${sev}">${escapeHtml(room.severity || "medium")}</span>
+          <span class="risk-status risk-status--${status.key}">
+            <i class="fa-solid ${status.icon}"></i> ${status.label}
+          </span>
         </div>
-        <p class="room-meta"><i class="fa-solid fa-building" aria-hidden="true"></i> ${escapeHtml(room.building_name || "—")}</p>
-        <div class="room-temp">${temp}</div>
-        <p class="room-meta">
-          <i class="fa-solid fa-clock" aria-hidden="true"></i> Absence : ${escapeHtml(emptyLabel)}
-          <span class="occupancy ${occClass}">${occText}</span>
-        </p>
-        <div class="room-badges">${predBadge}${trustBadge}</div>
-        <p class="room-meta">${escapeHtml(room.message || "")}</p>
-        <p class="room-meta"><strong>${escapeHtml(alertLine)}</strong></p>
-        <div class="room-actions">
-          <a class="btn-energy btn-energy--primary" href="${roomUrl(room.room_id)}" aria-label="Voir la pièce ${escapeHtml(room.room_name || "")}">
-            <i class="fa-solid fa-eye" aria-hidden="true"></i> Voir
+        <p class="room-card-lite__why">${escapeHtml(why)}</p>
+        ${
+          room.recommendation
+            ? `<p class="room-card-lite__reco"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> ${escapeHtml(
+                room.recommendation
+              )}</p>`
+            : `<p class="room-card-lite__hint">${escapeHtml(actionHint)}</p>`
+        }
+        ${trustHint}
+        <div class="room-actions room-actions--lite">
+          <a class="btn-energy btn-energy--primary" href="${roomUrl(room.room_id)}">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i> Ouvrir
           </a>
-          <a class="btn-energy btn-energy--soft" href="${roomUrl(room.room_id)}#alerts" aria-label="Historique">
-            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historique
-          </a>
-          <button type="button" class="btn-energy btn-energy--warn btn-ticket"
-            data-room="${escapeHtml(room.room_name || "")}"
-            data-msg="${escapeHtml(room.message || "")}"
-            aria-label="Créer un ticket">
-            <i class="fa-solid fa-ticket" aria-hidden="true"></i> Créer ticket
-          </button>
+          ${room.alert_id ? resolveAlertForm(room.alert_id) : ""}
         </div>
       </article>
     `;
@@ -247,7 +303,7 @@
          aria-label="Heatmap ${escapeHtml(room.room_name || "")}">
         <strong>${escapeHtml(room.room_name || "Pièce")}</strong>
         <span>${room.temperature == null ? "—" : Number(room.temperature).toFixed(1) + "°C"}</span>
-        <small>${escapeHtml(room.severity || "medium")}</small>
+        <small>${severityLabel(room.severity)}</small>
       </a>
     `;
   }
@@ -288,21 +344,6 @@
       heat.innerHTML = filtered.map(renderHeatTile).join("");
     }
 
-    document.querySelectorAll(".btn-ticket").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const payload = `Ticket énergie — ${btn.dataset.room}\n${btn.dataset.msg}`;
-        if (navigator.clipboard?.writeText) {
-          navigator.clipboard.writeText(payload).then(() => {
-            btn.innerHTML = '<i class="fa-solid fa-check"></i> Copié';
-            setTimeout(() => {
-              btn.innerHTML = '<i class="fa-solid fa-ticket"></i> Créer ticket';
-            }, 1600);
-          });
-        } else {
-          window.alert("Ticket (copie manuelle) :\n" + payload);
-        }
-      });
-    });
   }
 
   function renderTop() {
@@ -327,6 +368,45 @@
         <span class="top-badge">${row.alert_count ?? 0}</span>
       </li>`
       )
+      .join("");
+  }
+
+  function renderRecentAlerts() {
+    const list = document.getElementById("recent-alerts");
+    const empty = document.getElementById("recent-empty");
+    if (!list) return;
+    const recent = Array.isArray(overview.recent_alerts) ? overview.recent_alerts : [];
+    if (!recent.length) {
+      list.innerHTML = "";
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    list.innerHTML = recent
+      .slice(0, 8)
+      .map((a) => {
+        const sev = severityClass(a.severity);
+        const open = (a.status || "") === "open";
+        return `
+        <li class="recent-alert recent-alert--${sev}">
+          <div class="recent-alert__main">
+            <strong>${escapeHtml(a.room_name || "Pièce")}</strong>
+            <span class="severity-badge ${sev}">${severityLabel(a.severity)}</span>
+            <span class="status-chip ${open ? "is-open" : "is-resolved"}">${
+              open ? "Ouverte" : "Résolue"
+            }</span>
+          </div>
+          <p>${escapeHtml(a.message || "")}</p>
+          <div class="recent-alert__meta">
+            <span>${formatDate(a.created_at)}</span>
+            ${
+              a.room_id
+                ? `<a href="${roomUrl(a.room_id)}#alerts">Voir pièce</a>`
+                : ""
+            }
+          </div>
+        </li>`;
+      })
       .join("");
   }
 
@@ -375,6 +455,10 @@
       "temperature",
       "empty_for_seconds",
       "severity",
+      "severity_fr",
+      "status",
+      "waste_proba",
+      "trust_status",
       "alert_id",
       "message",
     ];
@@ -389,6 +473,10 @@
           r.temperature,
           r.empty_for_seconds,
           r.severity,
+          csv(severityLabel(r.severity)),
+          csv(riskStatus(r).label),
+          r.waste_proba ?? "",
+          r.trust_status || "",
           r.alert_id || "",
           csv(r.message),
         ].join(",")
@@ -551,6 +639,7 @@
     setGauge();
     renderRooms();
     renderTop();
+    renderRecentAlerts();
     bindEvents();
     setTimeout(hideSkeleton, 450);
   }

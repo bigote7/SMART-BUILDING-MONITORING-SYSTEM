@@ -6,8 +6,9 @@ import time
 BROKER = "localhost"
 PORT = 1883
 
+# Démo : Bureau 101 (seed_demo_building). mqtt_client résout via sensor_code.
 SENSOR_CODE = "CO2_001"
-TOPIC = "building/1/room/2/co2/CO2_001"
+TOPIC = "building/1/room/1/co2/CO2_001"
 
 
 def main():

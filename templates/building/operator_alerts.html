@@ -1,0 +1,386 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alertes · Smart Building</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_alerts.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=4">
+</head>
+<body class="alerts-body">
+
+    <div id="alerts-skeleton" class="alerts-skeleton" aria-hidden="true">
+        <div class="skeleton-bar"></div>
+        <div class="container py-4">
+            <div class="row g-3 mb-4">
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+                <div class="col-md-3"><div class="skeleton-card"></div></div>
+            </div>
+            <div class="skeleton-block"></div>
+        </div>
+    </div>
+
+    <div id="alerts-app" class="alerts-app is-loading"
+         data-generated="{{ overview.generated_at|date:'c' }}">
+
+        {% include "building/includes/operator_nav.html" with nav_active="alerts" nav_building_id=selected_building_id %}
+
+        <section class="op-context" aria-label="Contexte de navigation">
+            <div class="op-context__inner">
+                <nav class="op-context__path" aria-label="Fil d'Ariane">
+                    <a href="{% url 'building:operator_buildings' %}">Bâtiments</a>
+                    <span class="op-context__sep" aria-hidden="true">›</span>
+                    <span class="is-current">Alertes{% if selected_building %} · {{ selected_building.name }}{% endif %}</span>
+                </nav>
+                <div class="op-context__actions">
+                    <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">
+                        <i class="fa-solid fa-bolt"></i> Énergie
+                    </a>
+                    <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_trust' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_trust' %}{% endif %}">
+                        <i class="fa-solid fa-heart-pulse"></i> Fiabilité
+                    </a>
+                    {% if selected_building_id %}
+                    <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_floors' selected_building_id %}">
+                        <i class="fa-solid fa-layer-group"></i> Étages
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <main class="op-shell-main">
+
+            {% if messages %}
+            <div role="status">
+                {% for message in messages %}
+                <div class="op-flash {% if message.tags == 'error' %}op-flash--error{% endif %}">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <header class="op-head fade-in">
+                <div>
+                    <h1>Alertes</h1>
+                    <p>
+                        Une ligne = une action. « J’ai pris en charge » signale que vous traitez l’alerte ;
+                        la situation physique doit ensuite être corrigée dans la pièce.
+                    </p>
+                </div>
+                <div class="op-head__actions">
+                    <form method="get" class="op-picker">
+                        <label class="visually-hidden" for="building_id">Bâtiment</label>
+                        <i class="fa-solid fa-building" aria-hidden="true"></i>
+                        <select name="building_id" id="building_id" onchange="this.form.submit()">
+                            <option value="">Tous mes bâtiments</option>
+                            {% for building in buildings %}
+                            <option value="{{ building.id }}" {% if selected_building_id == building.id %}selected{% endif %}>{{ building.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <span class="live-badge">
+                        <span class="live-badge__dot" aria-hidden="true"></span>
+                        Live
+                    </span>
+                    <span class="update-time" id="update-time" aria-live="polite">
+                        <i class="fa-regular fa-clock" aria-hidden="true"></i> <span>—</span>
+                    </span>
+                    <button type="button" class="op-btn op-btn--ghost" id="btn-refresh">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> Rafraîchir
+                    </button>
+                </div>
+            </header>
+
+            <section class="op-summary" aria-label="À retenir">
+                <div class="op-summary__title">
+                    <div>
+                        <span class="op-summary__eyebrow">À retenir</span>
+                        <h2>Que faire maintenant ?</h2>
+                    </div>
+                    <span class="op-count {% if overview.kpis.open_total %}op-count--danger{% else %}op-count--ok{% endif %}">
+                        {{ overview.kpis.open_total|default:0 }} à traiter
+                    </span>
+                </div>
+                <div class="op-decisions">
+                    <article class="op-decision {% if overview.kpis.high %}is-danger{% elif overview.kpis.open_total %}is-warn{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">1</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-bell"></i></div>
+                        <div>
+                            <small>Priorité</small>
+                            <h3>
+                                {% if overview.kpis.high %}
+                                    {{ overview.kpis.high }} priorité(s) haute(s)
+                                {% elif overview.kpis.open_total %}
+                                    {{ overview.kpis.open_total }} élément(s) en cours
+                                {% else %}
+                                    Rien d’urgent
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.high %}
+                                    Commencer par ces lignes : impact immédiat sur le bâtiment.
+                                {% elif overview.kpis.open_total %}
+                                    Traiter dans l’ordre de la liste, du plus grave au plus récent.
+                                {% else %}
+                                    Aucune alerte ouverte sur ce périmètre.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </article>
+                    <article class="op-decision {% if overview.kpis.energy %}is-warn{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">2</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-bolt"></i></div>
+                        <div>
+                            <small>Énergie</small>
+                            <h3>
+                                {% if overview.kpis.energy %}
+                                    {{ overview.kpis.energy }} pièce(s) concernée(s)
+                                {% else %}
+                                    Pas de gaspillage signalé
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.energy %}
+                                    Vérifier chauffage / climatisation et fenêtres dans les pièces vides.
+                                {% else %}
+                                    Aucune consommation anormale détectée ni anticipée.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </article>
+                    <article class="op-decision {% if overview.kpis.trust %}is-warn{% else %}is-ok{% endif %}">
+                        <span class="op-decision__n">3</span>
+                        <div class="op-decision__icon"><i class="fa-solid fa-heart-pulse"></i></div>
+                        <div>
+                            <small>Fiabilité</small>
+                            <h3>
+                                {% if overview.kpis.trust %}
+                                    {{ overview.kpis.trust }} capteur(s) douteux
+                                {% else %}
+                                    Mesures fiables
+                                {% endif %}
+                            </h3>
+                            <p>
+                                {% if overview.kpis.trust %}
+                                    Ces lignes concernent le matériel, pas la consommation.
+                                {% else %}
+                                    Les données affichées sont exploitables.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </article>
+                </div>
+                <p class="op-summary__note">
+                    <i class="fa-solid fa-circle-info"></i>
+                    Les lignes « en direct » (fiabilité, anticipation) ne se ferment pas : elles disparaissent
+                    quand la situation revient à la normale.
+                </p>
+            </section>
+
+            <section class="kpi-row" aria-label="Indicateurs clés">
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-bell"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">À traiter</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.open_total|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">ouvertes + en direct</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-bolt"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Énergie</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.energy|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">détecté + anticipé</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--info"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Fiabilité</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.trust|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">capteurs douteux</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-clock"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Créées 24 h</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.alerts_24h|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">activité récente</p>
+                    </div>
+                </article>
+            </section>
+
+            <section class="op-section" aria-labelledby="inbox-title">
+                <div class="op-section__head">
+                    <div>
+                        <h2 id="inbox-title"><i class="fa-solid fa-list-check"></i> File de traitement</h2>
+                        <p>Triée par gravité puis par heure. Ouvrir la pièce pour vérifier avant d’acquitter.</p>
+                    </div>
+                    <span class="op-count"><span id="visible-count">{{ overview.items|length }}</span> affiché(s)</span>
+                </div>
+
+                <div class="op-chips" role="group" aria-label="Filtrer par type">
+                    <button type="button" class="op-chip is-active" data-kind="">Tout</button>
+                    <button type="button" class="op-chip" data-kind="energy_detected">Énergie détectée</button>
+                    <button type="button" class="op-chip" data-kind="energy_forecast">Énergie anticipée</button>
+                    <button type="button" class="op-chip" data-kind="trust">Fiabilité</button>
+                    <button type="button" class="op-chip" data-kind="occupancy">Occupation</button>
+                </div>
+
+                <div class="alerts-quickbar">
+                    <label class="alerts-check">
+                        <input type="checkbox" id="filter-open" checked>
+                        <span>À traiter seulement</span>
+                    </label>
+                    <input type="search" id="filter-search" class="form-control alerts-input"
+                           placeholder="Rechercher une pièce, un capteur…" aria-label="Rechercher">
+                </div>
+
+                {% if overview.items %}
+                <ul class="op-list" id="alerts-list">
+                    {% for it in overview.items %}
+                    <li class="op-item is-{{ it.severity }}"
+                        data-kind="{{ it.kind }}"
+                        data-severity="{{ it.severity }}"
+                        data-status="{{ it.status }}"
+                        data-search="{{ it.room_name }} {{ it.building_name }} {{ it.message }} {{ it.sensor_code }} {{ it.kind_label }}">
+                        <span class="op-item__icon" aria-hidden="true"><i class="fa-solid {{ it.kind_icon }}"></i></span>
+                        <div class="op-item__body">
+                            <p class="op-item__title">
+                                {{ it.room_name }}
+                                <span class="op-tag op-tag--{{ it.severity }}">{{ it.kind_label }}</span>
+                                {% if it.status != 'open' %}
+                                <span class="op-tag {% if it.status == 'live' %}op-tag--live{% else %}op-tag--done{% endif %}">{{ it.status_label }}</span>
+                                {% endif %}
+                            </p>
+                            <p class="op-item__cause">{{ it.message }}</p>
+                            <p class="op-item__meta">
+                                <span><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> {{ it.recommendation }}</span>
+                                <span>{{ it.floor_label }}</span>
+                                {% if it.created_at %}<span>{{ it.created_at|date:"d M H:i" }}</span>{% endif %}
+                            </p>
+                        </div>
+                        <div class="op-item__actions">
+                            {% if it.room_id %}
+                            <a class="op-btn op-btn--primary" href="{{ it.room_url }}">
+                                <i class="fa-solid fa-eye" aria-hidden="true"></i> Ouvrir
+                            </a>
+                            {% endif %}
+                            {% if it.source == "alert" and it.status == "open" and it.alert_pk %}
+                            <form method="post" action="{% url 'building:operator_resolve_alert' it.alert_pk %}">
+                                {% csrf_token %}
+                                {% if selected_building_id %}
+                                <input type="hidden" name="building_id" value="{{ selected_building_id }}">
+                                {% endif %}
+                                <button type="submit" class="op-btn op-btn--ack">
+                                    <i class="fa-solid fa-check" aria-hidden="true"></i> J’ai pris en charge
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <div id="alerts-filter-empty" class="op-empty" hidden>
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                    <h3>Aucun élément pour ces filtres</h3>
+                    <p>Décoche « À traiter seulement » ou choisis « Tout » pour voir l’historique récent.</p>
+                </div>
+                {% else %}
+                <div class="op-empty">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <h3>Rien à traiter</h3>
+                    <p>Aucune alerte ouverte. Un gaspillage, un capteur douteux ou une occupation anormale apparaîtra ici automatiquement.</p>
+                </div>
+                {% endif %}
+            </section>
+
+            {% if overview.items %}
+            <details class="op-advanced">
+                <summary>
+                    <span><i class="fa-solid fa-table"></i> Vue tableau &amp; export</span>
+                    <small>gravité · statut · historique 24 h</small>
+                </summary>
+                <div class="op-advanced__body">
+                    <div class="alerts-quickbar">
+                        <label for="filter-severity" class="alerts-quickbar__label">Gravité</label>
+                        <select id="filter-severity" class="form-select alerts-select">
+                            <option value="">Toutes</option>
+                            <option value="high">Élevée</option>
+                            <option value="medium">Moyenne</option>
+                            <option value="low">Basse</option>
+                        </select>
+                        <button type="button" class="op-btn op-btn--ghost" id="btn-export">
+                            <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
+                        </button>
+                    </div>
+
+                    <div class="table-responsive" id="alerts-table-wrap">
+                        <table class="alerts-table" id="alerts-table">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Pièce</th>
+                                    <th>Gravité</th>
+                                    <th>Message</th>
+                                    <th>Conseil</th>
+                                    <th>Statut</th>
+                                    <th>Heure</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for it in overview.items %}
+                                <tr data-kind="{{ it.kind }}"
+                                    data-severity="{{ it.severity }}"
+                                    data-status="{{ it.status }}"
+                                    data-search="{{ it.room_name }} {{ it.building_name }} {{ it.message }} {{ it.sensor_code }} {{ it.kind_label }}">
+                                    <td><span class="kind-badge"><i class="fa-solid {{ it.kind_icon }}"></i> {{ it.kind_label }}</span></td>
+                                    <td>
+                                        <strong>{{ it.room_name }}</strong>
+                                        <span class="muted">{{ it.building_name }} · {{ it.floor_label }}</span>
+                                    </td>
+                                    <td><span class="severity-badge sev-{{ it.severity }}">{{ it.severity }}</span></td>
+                                    <td>{{ it.message }}</td>
+                                    <td>{{ it.recommendation }}</td>
+                                    <td><span class="status-pill status-{{ it.status }}">{{ it.status_label }}</span></td>
+                                    <td>{% if it.created_at %}{{ it.created_at|date:"d M H:i" }}{% else %}—{% endif %}</td>
+                                    <td class="alerts-table__actions">
+                                        {% if it.room_id %}<a href="{{ it.room_url }}">Pièce</a>{% endif %}
+                                        {% if it.source == "alert" and it.status == "open" and it.alert_pk %}
+                                        <form method="post" action="{% url 'building:operator_resolve_alert' it.alert_pk %}" class="resolve-form">
+                                            {% csrf_token %}
+                                            {% if selected_building_id %}
+                                            <input type="hidden" name="building_id" value="{{ selected_building_id }}">
+                                            {% endif %}
+                                            <button type="submit" class="btn-alerts btn-alerts--resolve btn-alerts--sm">Pris en charge</button>
+                                        </form>
+                                        {% elif it.source != "alert" %}
+                                        <span class="alert-live-note">Suivi live</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+            {% endif %}
+        </main>
+    </div>
+
+    <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
+    <script src="{% static 'js/operator_alerts.js' %}?v=3"></script>
+</body>
+</html>

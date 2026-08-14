@@ -1,8 +1,10 @@
 from django.urls import path
 from .views import (
+    operator_alerts,
     operator_buildings,
     operator_energy,
     operator_floors,
+    operator_resolve_alert,
     operator_rooms,
     operator_trust,
 )
@@ -13,6 +15,12 @@ urlpatterns = [
     path("operator/buildings/", operator_buildings, name="operator_buildings"),
     path("operator/energy/", operator_energy, name="operator_energy"),
     path("operator/trust/", operator_trust, name="operator_trust"),
+    path("operator/alerts/", operator_alerts, name="operator_alerts"),
+    path(
+        "operator/alerts/<int:alert_id>/resolve/",
+        operator_resolve_alert,
+        name="operator_resolve_alert",
+    ),
     path("operator/buildings/<int:building_id>/floors/", operator_floors, name="operator_floors"),
     path("operator/floors/<int:floor_id>/rooms/", operator_rooms, name="operator_rooms"),
 ]

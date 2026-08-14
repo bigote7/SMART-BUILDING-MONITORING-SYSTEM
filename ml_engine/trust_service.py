@@ -34,6 +34,7 @@ __all__ = [
     "get_sensor_trust_payload",
     "mark_agents_skipped",
     "persist_trust_result",
+    "refresh_trust_for_all_sensors",
     "run_trust_analysis_for_sensor_data",
     "score_to_status",
     "score_window_rules",
@@ -232,6 +233,43 @@ def run_trust_analysis_for_sensor_data(sensor_data):
                     else "suspect",
                 }
     return trust, result
+
+
+def refresh_trust_for_all_sensors():
+    """
+    Recalcule le Trust Score (V1 + V2 optionnel) sur le dernier point
+    de chaque capteur actif. Sert le rafraîchissement périodique Celery
+    pour les salles sans flux MQTT live.
+    """
+    stats = {
+        "sensors": 0,
+        "updated": 0,
+        "skipped_no_data": 0,
+        "skipped_unchanged": 0,
+        "unreliable": 0,
+    }
+    sensors = Sensor.objects.filter(status="active").select_related("trust_snapshot")
+    for sensor in sensors.iterator():
+        stats["sensors"] += 1
+        last = (
+            SensorData.objects.filter(sensor=sensor)
+            .order_by("-timestamp", "-id")
+            .first()
+        )
+        if last is None:
+            stats["skipped_no_data"] += 1
+            continue
+        snap = getattr(sensor, "trust_snapshot", None)
+        if snap is not None and snap.last_sensor_data_id == last.id:
+            stats["skipped_unchanged"] += 1
+            continue
+        trust, result = run_trust_analysis_for_sensor_data(last)
+        stats["updated"] += 1
+        if not trust.get("is_reliable"):
+            mark_agents_skipped(result)
+            stats["unreliable"] += 1
+    logger.info("Trust refresh: %s", stats)
+    return stats
 
 
 def get_sensor_trust_payload(sensor):

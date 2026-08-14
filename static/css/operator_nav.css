@@ -302,24 +302,24 @@
 }
 
 .trust-body .op-context {
-    background: rgba(236, 253, 245, 0.9);
-    border-bottom-color: rgba(15, 118, 110, 0.18);
+    background: rgba(239, 246, 255, 0.92);
+    border-bottom-color: rgba(37, 99, 235, 0.16);
 }
 
 .trust-body .op-context__btn {
-    background: #ecfdf5;
-    border-color: #99f6e4;
-    color: #115e59;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
 }
 
 .trust-body .op-context__btn--primary {
-    background: linear-gradient(135deg, #0f766e, #0d9488);
-    border-color: #0f766e;
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    border-color: #1d4ed8;
     color: #fff;
 }
 
 .trust-body .op-context__path a {
-    color: #0f766e;
+    color: #1d4ed8;
 }
 
 @media (max-width: 900px) {

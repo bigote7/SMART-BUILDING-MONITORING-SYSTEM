@@ -12,9 +12,10 @@ attendus en production :
     l'alerte préventive n'a plus d'objet ;
   - cooldown propre à l'agent pour éviter la répétition à chaque passage.
 
-Le balayage est périodique (commande `anticipate_energy_waste`, ou tâche
-planifiée) plutôt que déclenché à chaque mesure MQTT : une inférence
-séquentielle par pièce est trop coûteuse pour le chemin temps réel.
+Le balayage est périodique (Celery Beat `anticipate_energy_waste_task`
+toutes les 15 min, ou `manage.py anticipate_energy_waste`) plutôt que
+déclenché à chaque mesure MQTT : une inférence séquentielle par pièce
+est trop coûteuse pour le chemin temps réel.
 """
 from __future__ import annotations
 
