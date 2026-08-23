@@ -33,6 +33,10 @@ app.conf.beat_schedule = {
         "task": "ml_engine.tasks.refresh_occupancy_profiles_task",
         "schedule": timedelta(minutes=15),
     },
+    "snapshot-kpis-every-10-min": {
+        "task": "ml_engine.tasks.snapshot_kpis_task",
+        "schedule": timedelta(minutes=10),
+    },
     # Entraînement lourd — hors horaires de démo
     "train-ml-models-every-week": {
         "task": "ml_engine.tasks.train_ml_models_task",

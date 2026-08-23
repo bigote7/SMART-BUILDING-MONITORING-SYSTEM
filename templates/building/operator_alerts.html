@@ -219,6 +219,74 @@
                 </article>
             </section>
 
+            <!-- MTTR & Interventions -->
+            <section class="kpi-row" aria-label="Temps de réponse" style="margin-top:0;">
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--info"><i class="fa-solid fa-stopwatch"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">MTTR 24 h</p>
+                        <p class="kpi-premium__value">{% if overview.kpis.mttr_24h %}{{ overview.kpis.mttr_24h }} min{% else %}—{% endif %}</p>
+                        <p class="kpi-premium__delta">délai moyen de résolution</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-stopwatch"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">MTTR 7 j</p>
+                        <p class="kpi-premium__value">{% if overview.kpis.mttr_7d %}{{ overview.kpis.mttr_7d }} min{% else %}—{% endif %}</p>
+                        <p class="kpi-premium__delta">délai moyen (semaine)</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-check-double"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Résolues 24 h</p>
+                        <p class="kpi-premium__value" data-count="{{ overview.kpis.resolved_24h|default:0 }}">0</p>
+                        <p class="kpi-premium__delta">interventions</p>
+                    </div>
+                </article>
+                <article class="kpi-premium glass-card fade-in">
+                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-gauge-high"></i></div>
+                    <div class="kpi-premium__body">
+                        <p class="kpi-premium__label">Min / Max 24 h</p>
+                        <p class="kpi-premium__value" style="font-size:1.1rem;">{% if overview.kpis.fastest_resolution %}{{ overview.kpis.fastest_resolution }}{% else %}—{% endif %} / {% if overview.kpis.slowest_resolution %}{{ overview.kpis.slowest_resolution }}{% else %}—{% endif %} min</p>
+                        <p class="kpi-premium__delta">résolution la plus rapide / lente</p>
+                    </div>
+                </article>
+            </section>
+
+            <!-- Graphique MTTR -->
+            <section class="glass-card" id="mttr-chart-section" style="margin:0 auto 1.5rem;max-width:1200px;padding:1.5rem;">
+                <h2 style="margin-bottom:1rem;font-size:1.1rem;"><i class="fa-solid fa-chart-line"></i> Évolution du MTTR</h2>
+                <div class="kpi-history-empty" hidden style="text-align:center;padding:1.5rem;color:#94a3b8;">
+                    <p>Pas encore assez de données.</p>
+                </div>
+                <div style="position:relative;height:200px;">
+                    <canvas id="chart-mttr"></canvas>
+                </div>
+            </section>
+
+            <!-- Dernières interventions -->
+            <section class="glass-card" style="margin:0 auto 1.5rem;max-width:1200px;padding:1.5rem;">
+                <h2 style="margin-bottom:1rem;font-size:1.1rem;"><i class="fa-solid fa-clipboard-list"></i> Dernières interventions</h2>
+                <div id="interventions-table-wrap">
+                    <table class="table table-sm" id="interventions-table" style="font-size:.85rem;">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Opérateur</th>
+                                <th>Alerte</th>
+                                <th>Délai</th>
+                                <th>Note</th>
+                            </tr>
+                        </thead>
+                        <tbody id="interventions-body">
+                            <tr><td colspan="5" style="text-align:center;color:#94a3b8;">Chargement…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
             <section class="op-section" aria-labelledby="inbox-title">
                 <div class="op-section__head">
                     <div>
@@ -281,6 +349,7 @@
                                 {% if selected_building_id %}
                                 <input type="hidden" name="building_id" value="{{ selected_building_id }}">
                                 {% endif %}
+                                <input type="text" name="note" placeholder="Note (optionnel)" class="form-control form-control-sm" style="margin-bottom:.4rem;font-size:.8rem;">
                                 <button type="submit" class="op-btn op-btn--ack">
                                     <i class="fa-solid fa-check" aria-hidden="true"></i> J’ai pris en charge
                                 </button>
@@ -358,11 +427,12 @@
                                     <td class="alerts-table__actions">
                                         {% if it.room_id %}<a href="{{ it.room_url }}">Pièce</a>{% endif %}
                                         {% if it.source == "alert" and it.status == "open" and it.alert_pk %}
-                                        <form method="post" action="{% url 'building:operator_resolve_alert' it.alert_pk %}" class="resolve-form">
+                                        <form method="post" action="{% url 'building:operator_resolve_alert' it.alert_pk %}" class="resolve-form" style="display:flex;gap:.3rem;align-items:center;">
                                             {% csrf_token %}
                                             {% if selected_building_id %}
                                             <input type="hidden" name="building_id" value="{{ selected_building_id }}">
                                             {% endif %}
+                                            <input type="text" name="note" placeholder="Note…" class="form-control form-control-sm" style="width:120px;font-size:.75rem;">
                                             <button type="submit" class="btn-alerts btn-alerts--resolve btn-alerts--sm">Pris en charge</button>
                                         </form>
                                         {% elif it.source != "alert" %}
@@ -380,7 +450,60 @@
         </main>
     </div>
 
+    <!-- Historique KPI -->
+    <section class="op-section glass-card" id="kpi-history-section" style="margin:2rem auto;max-width:1200px;padding:1.5rem;">
+        <h2 style="margin-bottom:1rem;"><i class="fa-solid fa-chart-line"></i> Évolution des alertes</h2>
+        <div class="kpi-history-empty" hidden style="text-align:center;padding:2rem;color:#94a3b8;">
+            <i class="fa-solid fa-clock-rotate-left" style="font-size:2rem;"></i>
+            <p>Pas encore assez de données.</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1.5rem;">
+            <div style="position:relative;height:220px;">
+                <h3 style="font-size:.9rem;color:#94a3b8;margin-bottom:.5rem;">Alertes ouvertes</h3>
+                <canvas id="chart-alerts-open"></canvas>
+            </div>
+            <div style="position:relative;height:220px;">
+                <h3 style="font-size:.9rem;color:#94a3b8;margin-bottom:.5rem;">Alertes haute gravité</h3>
+                <canvas id="chart-alerts-high"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
     <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
+    <script src="{% static 'js/operator_kpi_history.js' %}?v=1"></script>
     <script src="{% static 'js/operator_alerts.js' %}?v=3"></script>
+    <script>
+        KPIHistory.init([
+            { id: "chart-alerts-open", label: "Alertes ouvertes",    color: "#F59E0B", key: "alerts_open" },
+            { id: "chart-alerts-high", label: "Haute gravité",       color: "#EF4444", key: "alerts_high" },
+            { id: "chart-mttr",        label: "MTTR (min)",          color: "#3B82F6", key: "mttr" },
+        ], 24);
+
+        // Charger les dernières interventions
+        fetch("/building/operator/api/interventions/")
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                var tbody = document.getElementById("interventions-body");
+                if (!d.interventions || !d.interventions.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Aucune intervention enregistrée.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = d.interventions.map(function(it) {
+                    var sev = it.alert_severity === "high" ? "🔴" : it.alert_severity === "medium" ? "🟡" : "🟢";
+                    return '<tr>'
+                        + '<td>' + it.resolved_at + '</td>'
+                        + '<td>' + it.operator + '</td>'
+                        + '<td>' + sev + ' ' + it.alert_message.substring(0, 80) + '</td>'
+                        + '<td><strong>' + it.response_minutes + ' min</strong></td>'
+                        + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">' + (it.note || '—') + '</td>'
+                        + '</tr>';
+                }).join('');
+            })
+            .catch(function() {
+                document.getElementById("interventions-body").innerHTML =
+                    '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Erreur de chargement.</td></tr>';
+            });
+    </script>
 </body>
 </html>

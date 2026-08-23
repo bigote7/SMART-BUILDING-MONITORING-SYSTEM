@@ -47,12 +47,14 @@
     "621A",
     "621C"
   ],
+  "n_train_windows": 15714,
+  "n_holdout_windows": 4000,
   "contamination": 0.1,
   "n_estimators": 200,
   "max_samples": 512,
   "agreement_train": 0.8972,
   "agreement_holdout": 0.8675,
   "synthetic_ok": true,
-  "n_train_windows": 15714,
-  "n_holdout_windows": 4000
+  "sensor_file": "temperature.csv",
+  "spike_delta": 20.0
 }

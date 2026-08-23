@@ -36,7 +36,33 @@ DEFAULT_MODEL_DIR = Path(__file__).resolve().parent / "artifacts"
 DEFAULT_MODEL_PATH = DEFAULT_MODEL_DIR / "trust_v2_iforest.joblib"
 DEFAULT_META_PATH = DEFAULT_MODEL_DIR / "trust_v2_meta.json"
 
+# Fichiers KETI et chemins modèles par type de capteur
+SENSOR_TYPE_CONFIG = {
+    "temperature": {
+        "sensor_file": "temperature.csv",
+        "model_path": DEFAULT_MODEL_DIR / "trust_v2_iforest.joblib",
+        "spike_delta": 20.0,
+    },
+    "humidity": {
+        "sensor_file": "humidity.csv",
+        "model_path": DEFAULT_MODEL_DIR / "trust_v2_iforest_humidity.joblib",
+        "spike_delta": 25.0,
+    },
+    "co2": {
+        "sensor_file": "co2.csv",
+        "model_path": DEFAULT_MODEL_DIR / "trust_v2_iforest_co2.joblib",
+        "spike_delta": 400.0,
+    },
+}
+
 WINDOW = TR.TRUST_WINDOW_SIZE
+
+
+def model_path_for_type(sensor_type: str) -> Path:
+    cfg = SENSOR_TYPE_CONFIG.get(sensor_type)
+    if cfg:
+        return Path(cfg["model_path"])
+    return DEFAULT_MODEL_DIR / f"trust_v2_iforest_{sensor_type}.joblib"
 
 
 @dataclass
@@ -169,6 +195,7 @@ def train_isolation_forest(
     max_samples: float | int | str = 512,
     random_state: int = 42,
     train_on_v1_reliable: bool = True,
+    sensor_type: str = "temperature",
 ) -> TrustV2Bundle:
     cols = feature_cols or FEATURE_COLS
     if train_on_v1_reliable:
@@ -190,7 +217,12 @@ def train_isolation_forest(
         n_jobs=-1,
     )
     model.fit(X_scaled)
-    return TrustV2Bundle(scaler=scaler, model=model, feature_cols=list(cols))
+    return TrustV2Bundle(
+        scaler=scaler,
+        model=model,
+        feature_cols=list(cols),
+        sensor_type=sensor_type,
+    )
 
 
 def apply_v2(feat_df: pd.DataFrame, bundle: TrustV2Bundle) -> pd.DataFrame:
@@ -210,14 +242,24 @@ def agreement_rate(feat_df: pd.DataFrame) -> float:
     return float((feat_df["v1_status"] == feat_df["v2_status"]).mean())
 
 
-def synthetic_checks(bundle: TrustV2Bundle, baseline_values: np.ndarray, timestamps) -> dict:
+def synthetic_checks(
+    bundle: TrustV2Bundle,
+    baseline_values: np.ndarray,
+    timestamps,
+    *,
+    spike_delta: float | None = None,
+) -> dict:
     """Vérifie stuck / spike sur une fenêtre de référence."""
     baseline_values = np.asarray(baseline_values, dtype=float)
+    if spike_delta is None:
+        spike_delta = float(
+            SENSOR_TYPE_CONFIG.get(bundle.sensor_type, {}).get("spike_delta", 20.0)
+        )
 
     stuck = np.full_like(baseline_values, float(np.mean(baseline_values)))
     spike = baseline_values.copy()
     # Pic brutal sur les 3 derniers points (noise-like)
-    spike[-3:] = float(baseline_values[-1] + 20.0)
+    spike[-3:] = float(baseline_values[-1] + spike_delta)
 
     results = {}
     for name, vals in (("normal", baseline_values), ("stuck", stuck), ("spike", spike)):

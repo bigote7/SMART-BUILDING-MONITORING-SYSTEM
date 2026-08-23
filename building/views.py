@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -402,7 +403,8 @@ def operator_resolve_alert(request, alert_id):
         sensor__room__floor__building_id__in=building_ids,
     )
     if alert.status == "open":
-        alert.resolve(user=request.user)
+        note = (request.POST.get("note") or "").strip()
+        alert.resolve(user=request.user, note=note)
         messages.success(
             request,
             "Alerte prise en charge. La condition reste surveillée jusqu’au retour à la normale.",
@@ -435,6 +437,73 @@ def operator_resolve_alert(request, alert_id):
             except (TypeError, ValueError):
                 pass
     return redirect(url)
+
+
+@login_required
+@operator_required
+def api_interventions(request):
+    """Renvoie les 50 dernières interventions en JSON."""
+    from alerts.models import AlertIntervention
+
+    qs = AlertIntervention.objects.select_related(
+        "alert", "alert__sensor", "alert__sensor__room", "operator",
+    ).order_by("-resolved_at")[:50]
+
+    items = []
+    for it in qs:
+        items.append({
+            "id": it.id,
+            "alert_id": it.alert_id,
+            "alert_message": it.alert.message[:120],
+            "alert_severity": it.alert.severity,
+            "alert_category": it.alert.category,
+            "room_name": it.alert.sensor.room.name if it.alert.sensor.room else "—",
+            "operator": it.operator.username if it.operator else "—",
+            "resolved_at": it.resolved_at.strftime("%d/%m/%Y %H:%M"),
+            "response_minutes": it.response_time_minutes,
+            "note": it.note or "",
+        })
+
+    return JsonResponse({"interventions": items})
+
+
+@login_required
+@operator_required
+def api_kpi_history(request):
+    """Renvoie l'historique KPI en JSON pour les graphiques Chart.js."""
+    from datetime import timedelta as td
+
+    from ml_engine.models import KPISnapshot
+
+    hours = min(int(request.GET.get("hours", 24)), 720)
+    since = timezone.now() - td(hours=hours)
+    qs = KPISnapshot.objects.filter(recorded_at__gte=since).order_by("recorded_at")
+
+    data = {
+        "labels": [],
+        "trust_health": [],
+        "trust_avg": [],
+        "trust_reliable_pct": [],
+        "energy_score": [],
+        "energy_rooms_at_risk": [],
+        "energy_predicted_waste": [],
+        "alerts_open": [],
+        "alerts_high": [],
+        "mttr": [],
+    }
+    for s in qs:
+        data["labels"].append(s.recorded_at.strftime("%d/%m %H:%M"))
+        data["trust_health"].append(s.trust_health_score)
+        data["trust_avg"].append(s.trust_avg_score)
+        data["trust_reliable_pct"].append(s.trust_reliable_pct)
+        data["energy_score"].append(s.energy_score)
+        data["energy_rooms_at_risk"].append(s.energy_rooms_at_risk)
+        data["energy_predicted_waste"].append(s.energy_predicted_waste)
+        data["alerts_open"].append(s.alerts_open_total)
+        data["alerts_high"].append(s.alerts_high)
+        data["mttr"].append(s.mttr_minutes)
+
+    return JsonResponse(data)
 
 
 @login_required

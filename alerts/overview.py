@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
@@ -257,6 +258,41 @@ def get_alerts_overview(building_id=None, building_ids=None):
         "trust_issues": int(trust_kpis.get("priority_count") or trust_kpis.get("suspect", 0) + trust_kpis.get("offline", 0)),
         "energy_open": int(energy_kpis.get("open_alerts") or 0),
     }
+
+    # --- MTTR (Mean Time To Resolve) ---
+    from .models import AlertIntervention
+    from django.db.models import Avg, Min, Max
+
+    def _mttr(hours):
+        since = now - timedelta(hours=hours)
+        qs = AlertIntervention.objects.filter(resolved_at__gte=since)
+        if building_id is not None:
+            qs = qs.filter(alert__sensor__room__floor__building_id=building_id)
+        elif building_ids is not None:
+            qs = qs.filter(alert__sensor__room__floor__building_id__in=building_ids)
+        agg = qs.aggregate(
+            avg=Avg("response_time_seconds"),
+            fastest=Min("response_time_seconds"),
+            slowest=Max("response_time_seconds"),
+            count=models.Count("id"),
+        )
+        avg_s = agg["avg"]
+        return {
+            "mttr_minutes": round(avg_s / 60, 1) if avg_s else None,
+            "fastest_minutes": round(agg["fastest"] / 60, 1) if agg["fastest"] else None,
+            "slowest_minutes": round(agg["slowest"] / 60, 1) if agg["slowest"] else None,
+            "resolved_count": agg["count"] or 0,
+        }
+
+    mttr_24h = _mttr(24)
+    mttr_7d = _mttr(168)
+
+    kpis["mttr_24h"] = mttr_24h["mttr_minutes"]
+    kpis["mttr_7d"] = mttr_7d["mttr_minutes"]
+    kpis["fastest_resolution"] = mttr_24h["fastest_minutes"]
+    kpis["slowest_resolution"] = mttr_24h["slowest_minutes"]
+    kpis["resolved_24h"] = mttr_24h["resolved_count"]
+    kpis["resolved_7d"] = mttr_7d["resolved_count"]
 
     return {
         "generated_at": now,

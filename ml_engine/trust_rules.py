@@ -70,6 +70,6 @@ TRUST_METHOD = "rules_v1"
 
 # Trust V2 (Isolation Forest) — complément ML, gate agents = V1 uniquement
 TRUST_V2_ENABLED = True
-TRUST_V2_TYPES = ("temperature",)  # modèle KETI entraîné sur temp
+TRUST_V2_TYPES = ("temperature", "humidity", "co2")  # modèles Isolation Forest par type
 TRUST_V2_GATE_AGENTS = False  # False = V1 reste source de vérité pour les agents
 TRUST_V2_METHOD = "isolation_forest_v2"

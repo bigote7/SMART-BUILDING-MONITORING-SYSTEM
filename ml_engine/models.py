@@ -325,3 +325,47 @@ class RoomOccupancyProfile(models.Model):
     def __str__(self):
         return f"Occupancy {self.room} (n={self.n_observations})"
 
+
+class KPISnapshot(models.Model):
+    """Point horodaté des KPI agrégés (trust, energy, alerts)."""
+
+    recorded_at = models.DateTimeField(db_index=True)
+
+    # Trust KPIs
+    trust_health_score = models.PositiveSmallIntegerField(default=100)
+    trust_avg_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    trust_reliable = models.PositiveSmallIntegerField(default=0)
+    trust_suspect = models.PositiveSmallIntegerField(default=0)
+    trust_offline = models.PositiveSmallIntegerField(default=0)
+    trust_sensors_total = models.PositiveSmallIntegerField(default=0)
+    trust_reliable_pct = models.PositiveSmallIntegerField(default=0)
+    trust_alerts_avoided = models.PositiveIntegerField(default=0)
+    trust_v2_agree_pct = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    # Energy KPIs
+    energy_score = models.PositiveSmallIntegerField(default=100)
+    energy_rooms_at_risk = models.PositiveSmallIntegerField(default=0)
+    energy_predicted_waste = models.PositiveSmallIntegerField(default=0)
+    energy_open_alerts = models.PositiveSmallIntegerField(default=0)
+    energy_trust_blocked = models.PositiveSmallIntegerField(default=0)
+
+    # Alerts KPIs
+    alerts_open_total = models.PositiveSmallIntegerField(default=0)
+    alerts_high = models.PositiveSmallIntegerField(default=0)
+    alerts_energy = models.PositiveSmallIntegerField(default=0)
+    alerts_trust = models.PositiveSmallIntegerField(default=0)
+
+    # MTTR
+    mttr_minutes = models.FloatField(null=True, blank=True, help_text="MTTR 24h en minutes")
+
+    class Meta:
+        verbose_name = "KPI Snapshot"
+        verbose_name_plural = "KPI Snapshots"
+        ordering = ["-recorded_at"]
+        indexes = [
+            models.Index(fields=["recorded_at"]),
+        ]
+
+    def __str__(self):
+        return f"KPI {self.recorded_at:%Y-%m-%d %H:%M} trust={self.trust_health_score} energy={self.energy_score}"
+

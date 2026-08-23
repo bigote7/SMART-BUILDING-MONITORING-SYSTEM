@@ -373,7 +373,8 @@
                             </ul>
                             <p class="trust-legend__note">
                                 Le blocage des agents suit <strong>V1</strong> (règles).
-                                <strong>V2</strong> (Isolation Forest) est un avis complémentaire sur la température.
+                                <strong>V2</strong> (Isolation Forest) est un avis complémentaire
+                                sur température, humidité et CO₂.
                             </p>
                         </article>
                     </section>
@@ -571,7 +572,39 @@
         </main>
     </div>
 
+    <!-- Historique KPI -->
+    <section class="op-section glass-card" id="kpi-history-section" style="margin:2rem auto;max-width:1200px;padding:1.5rem;">
+        <h2 style="margin-bottom:1rem;"><i class="fa-solid fa-chart-line"></i> Évolution des indicateurs</h2>
+        <div class="kpi-history-empty" hidden style="text-align:center;padding:2rem;color:#94a3b8;">
+            <i class="fa-solid fa-clock-rotate-left" style="font-size:2rem;"></i>
+            <p>Pas encore assez de données. L'historique apparaîtra après quelques cycles (~10 min).</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1.5rem;">
+            <div style="position:relative;height:220px;">
+                <h3 style="font-size:.9rem;color:#94a3b8;margin-bottom:.5rem;">Santé de la flotte</h3>
+                <canvas id="chart-trust-health"></canvas>
+            </div>
+            <div style="position:relative;height:220px;">
+                <h3 style="font-size:.9rem;color:#94a3b8;margin-bottom:.5rem;">Score moyen Trust</h3>
+                <canvas id="chart-trust-avg"></canvas>
+            </div>
+            <div style="position:relative;height:220px;">
+                <h3 style="font-size:.9rem;color:#94a3b8;margin-bottom:.5rem;">% capteurs fiables</h3>
+                <canvas id="chart-trust-reliable"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
     <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
+    <script src="{% static 'js/operator_kpi_history.js' %}?v=1"></script>
     <script src="{% static 'js/operator_trust.js' %}?v=7"></script>
+    <script>
+        KPIHistory.init([
+            { id: "chart-trust-health",   label: "Santé flotte",     color: "#10B981", key: "trust_health" },
+            { id: "chart-trust-avg",      label: "Score moyen",      color: "#3B82F6", key: "trust_avg" },
+            { id: "chart-trust-reliable", label: "% fiables",        color: "#8B5CF6", key: "trust_reliable_pct" },
+        ], 24);
+    </script>
 </body>
 </html>

@@ -46,30 +46,31 @@ __all__ = [
 # réexport imputation pour import unique côté MQTT
 from .imputation_service import fill_gaps_before_new_reading  # noqa: E402
 
-_V2_BUNDLE = None
-_V2_LOAD_ATTEMPTED = False
+_V2_BUNDLES: dict = {}
+_V2_LOAD_ATTEMPTED: set = set()
 
 
-def _get_v2_bundle():
-    """Charge lazy le modèle Isolation Forest (une fois)."""
-    global _V2_BUNDLE, _V2_LOAD_ATTEMPTED
-    if _V2_LOAD_ATTEMPTED:
-        return _V2_BUNDLE
-    _V2_LOAD_ATTEMPTED = True
+def _get_v2_bundle(sensor_type: str = "temperature"):
+    """Charge lazy le modèle Isolation Forest pour un type de capteur."""
+    if sensor_type in _V2_LOAD_ATTEMPTED:
+        return _V2_BUNDLES.get(sensor_type)
+    _V2_LOAD_ATTEMPTED.add(sensor_type)
     if not TRUST_V2_ENABLED:
         return None
     try:
-        from .trust_v2 import DEFAULT_MODEL_PATH, load_bundle
+        from .trust_v2 import load_bundle, model_path_for_type
 
-        if not DEFAULT_MODEL_PATH.exists():
-            logger.warning("Trust V2 : modèle absent (%s)", DEFAULT_MODEL_PATH)
+        path = model_path_for_type(sensor_type)
+        if not path.exists():
+            logger.warning("Trust V2 : modèle absent pour %s (%s)", sensor_type, path)
             return None
-        _V2_BUNDLE = load_bundle(DEFAULT_MODEL_PATH)
-        logger.info("Trust V2 chargé : %s", DEFAULT_MODEL_PATH)
+        bundle = load_bundle(path)
+        _V2_BUNDLES[sensor_type] = bundle
+        logger.info("Trust V2 chargé (%s) : %s", sensor_type, path)
+        return bundle
     except Exception:
-        logger.exception("Trust V2 : échec chargement joblib")
-        _V2_BUNDLE = None
-    return _V2_BUNDLE
+        logger.exception("Trust V2 : échec chargement joblib pour %s", sensor_type)
+        return None
 
 
 def _recent_values(sensor, exclude_id=None, limit=TRUST_WINDOW_SIZE, real_only=True):
@@ -135,7 +136,7 @@ def compute_trust_v2_for_sensor_data(sensor_data):
     sensor = sensor_data.sensor
     if sensor.sensor_type not in TRUST_V2_TYPES:
         return None
-    bundle = _get_v2_bundle()
+    bundle = _get_v2_bundle(sensor.sensor_type)
     if bundle is None:
         return None
 
