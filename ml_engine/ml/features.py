@@ -129,7 +129,8 @@ def build_room_forecast_timeseries(room, days=7):
     Colonnes possibles :
     temperature, humidity, co2, motion
 
-    Comme les données arrivent chaque 5s, on régularise avec resample('5s').
+    Régularisation à 5s (live) ; les séries plus espacées (seed 10 min)
+    sont interpolées pour garder les lags / horizon en temps réel.
     """
 
     since = timezone.now() - timezone.timedelta(days=days)
@@ -139,42 +140,37 @@ def build_room_forecast_timeseries(room, days=7):
         sensor_type__in=FORECAST_CONTEXT_SENSOR_TYPES
     )
 
-    data_qs = (
-        SensorData.objects
-        .filter(sensor__in=sensors, timestamp__gte=since)
-        .select_related("sensor")
+    rows = list(
+        SensorData.objects.filter(sensor__in=sensors, timestamp__gte=since)
+        .exclude(normalized_value__isnull=True)
         .order_by("timestamp")
+        .values("timestamp", "normalized_value", "sensor__sensor_type")
     )
-
-    rows = []
-
-    for data in data_qs:
-        if data.normalized_value is None:
-            continue
-
-        rows.append({
-            "timestamp": data.timestamp,
-            "sensor_type": data.sensor.sensor_type,
-            "value": float(data.normalized_value),
-        })
 
     if not rows:
         return pd.DataFrame()
 
     df_raw = pd.DataFrame(rows)
-    df_raw["timestamp"] = pd.to_datetime(df_raw["timestamp"])
+    df_raw = df_raw.rename(
+        columns={
+            "normalized_value": "value",
+            "sensor__sensor_type": "sensor_type",
+        }
+    )
+    df_raw["timestamp"] = pd.to_datetime(df_raw["timestamp"], utc=True)
+    df_raw["value"] = df_raw["value"].astype(float)
     df_raw = df_raw.sort_values("timestamp")
 
     df = df_raw.pivot_table(
         index="timestamp",
         columns="sensor_type",
         values="value",
-        aggfunc="mean"
+        aggfunc="mean",
     )
 
     df = df.sort_index()
 
-    # Régularisation à 5 secondes
+    # Régularisation à 5 secondes (+ interpolation pour seed 10 min)
     df = df.resample(FORECAST_RESAMPLE_FREQ).mean()
 
     # Variables continues

@@ -19,6 +19,7 @@ from ml_engine.services import run_ml_analysis_for_sensor_data
 from ml_engine.trust_service import (
     run_trust_analysis_for_sensor_data,
     mark_agents_skipped,
+    should_skip_business_agents,
     fill_gaps_before_new_reading,
 )
 import logging
@@ -162,9 +163,9 @@ def on_message(client, userdata, msg):
         logger.exception(f"Erreur Trust Score pour SensorData {sensor_data.id}: {e}")
         print(f"Erreur Trust Score : {e}")
 
-    # Donnée douteuse / hors service → pas d'agents métier ni ML
-    # (les points is_imputed ne passent jamais ici)
-    if trust is not None and not trust["is_reliable"]:
+    # Hors service (plus de données) → pas d'agents métier ni ML.
+    # Un capteur suspect continue d'alimenter énergie / occupation.
+    if should_skip_business_agents(trust):
         mark_agents_skipped(trust_result)
         print(
             f"Agents / ML ignorés (donnée {trust['status_label'].lower()}, "

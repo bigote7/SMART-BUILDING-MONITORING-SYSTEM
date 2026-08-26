@@ -117,6 +117,9 @@
     const risk = room.at_risk
       ? `<span class="risk-flag"><i class="fa-solid fa-bolt"></i> Risque énergie</span>`
       : "";
+    const trustWarn = room.trust_issues
+      ? `<span class="risk-flag risk-flag--trust"><i class="fa-solid fa-heart-pulse"></i> ${room.trust_issues} capteur(s) à vérifier</span>`
+      : "";
 
     return `
       <article class="room-mgmt-card glass-card status-${escapeHtml(room.status)}" role="listitem" style="animation-delay:${index * 35}ms">
@@ -133,6 +136,7 @@
           </div>
           ${temp}
           ${risk}
+          ${trustWarn}
           <div class="bld-stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px">
             <div class="bld-stat"><strong>${room.sensors_count || 0}</strong><span>Capteurs</span></div>
             <div class="bld-stat"><strong>${room.open_alerts || 0}</strong><span>Alertes</span></div>

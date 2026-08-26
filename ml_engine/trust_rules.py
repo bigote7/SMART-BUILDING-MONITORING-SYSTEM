@@ -10,10 +10,13 @@ TRUST_SUSPECT_MIN = 40
 TRUST_WINDOW_SIZE = 30
 TRUST_MIN_POINTS = 5
 
-# Fraîcheur / désynchronisation (simulateur MQTT ~3–5 s)
-# soft = plusieurs ticks manqués ; hard = panne / buffer
-TRUST_GAP_SOFT_SECONDS = 45
-TRUST_GAP_HARD_SECONDS = 120
+# Fraîcheur / désynchronisation
+# Démo : seed 10 min + tick live ~2 min — seuils MQTT 3–5 s donnaient
+# un faux desync_hard (−35 → 65) sur toute la flotte.
+# soft > pas de seed (10 min) pour rester à 100/Fiable sur données normales
+# hard = vrai silence (~15 min)
+TRUST_GAP_SOFT_SECONDS = 660
+TRUST_GAP_HARD_SECONDS = 900
 TRUST_GAP_SOFT_PENALTY = 10
 TRUST_GAP_HARD_PENALTY = 35
 

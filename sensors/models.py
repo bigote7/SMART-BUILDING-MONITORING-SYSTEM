@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from django.db import models
+from django.utils import timezone
 
 
 class Sensor(models.Model):
@@ -70,7 +71,9 @@ class SensorData(models.Model):
     # unité standard du système
     normalized_unit = models.CharField(max_length=20)
 
-    timestamp = models.DateTimeField(auto_now_add=True)
+    # default=timezone.now (pas auto_now_add) pour autoriser les timestamps
+    # historiques au seed / import — auto_now_add les écrasait à « maintenant ».
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
 
     # Reconstruction (phase D) — jamais confondre avec une mesure réelle
     is_imputed = models.BooleanField(

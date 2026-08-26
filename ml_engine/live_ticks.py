@@ -28,6 +28,9 @@ UNITS = {
 
 # Ne pas écraser un flux MQTT déjà frais
 DEFAULT_MAX_AGE_SECONDS = 90
+# Évite de relancer un tick à chaque requête HTTP opérateur
+DEFAULT_HTTP_THROTTLE_SECONDS = 75
+CACHE_KEY = "operator_live_tick_last_run"
 
 
 def _clamp(value: float, lo: float, hi: float) -> float:
@@ -104,17 +107,64 @@ def tick_live_sensors(max_age_seconds: int = DEFAULT_MAX_AGE_SECONDS) -> dict:
 
         value = _next_value(sensor, last, now)
         unit = UNITS.get(sensor.sensor_type, "")
-        sd = SensorData.objects.create(
+        SensorData.objects.create(
             sensor=sensor,
             raw_value=str(value),
             raw_unit=unit,
             normalized_value=float(value),
             normalized_unit=unit,
             is_imputed=False,
+            timestamp=now,
         )
-        # auto_now_add peut figer timestamp : on force « maintenant »
-        SensorData.objects.filter(pk=sd.pk).update(timestamp=now)
         stats["created"] += 1
 
     logger.info("tick_live_sensors: %s", stats)
     return stats
+
+
+def maybe_refresh_live_data(
+    *,
+    force: bool = False,
+    max_age_seconds: int = DEFAULT_MAX_AGE_SECONDS,
+    throttle_seconds: int = DEFAULT_HTTP_THROTTLE_SECONDS,
+    refresh_trust: bool = True,
+) -> dict:
+    """
+    Secours HTTP quand Celery Beat n'est pas lancé.
+
+    - Sans force : throttle cache (~75 s) pour ne pas ralentir chaque page.
+    - Avec force : tick immédiat (bouton « Rafraîchir données »).
+    - Si des mesures sont créées (ou force), recalcule aussi le Trust Score
+      pour que l'UI ne reste pas bloquée sur « désynchronisation ».
+    """
+    from django.core.cache import cache
+
+    result = {
+        "ran": False,
+        "throttled": False,
+        "tick": None,
+        "trust": None,
+    }
+
+    if not force:
+        if cache.get(CACHE_KEY):
+            result["throttled"] = True
+            return result
+
+    tick_stats = tick_live_sensors(max_age_seconds=max_age_seconds)
+    result["ran"] = True
+    result["tick"] = tick_stats
+
+    # Marque le throttle même si 0 créée (évite de rescanner trop souvent)
+    cache.set(CACHE_KEY, timezone.now().isoformat(), timeout=max(30, int(throttle_seconds)))
+
+    if refresh_trust and (force or tick_stats.get("created", 0) > 0):
+        try:
+            from ml_engine.trust_service import refresh_trust_for_all_sensors
+
+            result["trust"] = refresh_trust_for_all_sensors()
+        except Exception:
+            logger.exception("maybe_refresh_live_data: refresh Trust échoué")
+            result["trust"] = {"status": "error"}
+
+    return result

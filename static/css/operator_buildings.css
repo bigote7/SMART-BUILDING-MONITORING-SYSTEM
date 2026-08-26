@@ -1,5 +1,59 @@
 /* Buildings hub — extends energy design tokens */
 
+/* En-tête page : une seule rangée d'actions, sans chevauchement */
+.bld-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 20px;
+    margin-bottom: 28px;
+}
+
+.bld-page-head__title h1 {
+    margin: 0;
+    font-size: clamp(1.45rem, 2.4vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.bld-page-head__title p {
+    margin: 6px 0 0;
+    font-size: 0.9rem;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.bld-page-head__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+}
+
+.bld-page-head__actions .btn-energy,
+.bld-page-head__actions .live-badge {
+    position: static;
+    float: none;
+}
+
+@media (max-width: 720px) {
+    .bld-page-head {
+        align-items: stretch;
+    }
+
+    .bld-page-head__actions {
+        width: 100%;
+    }
+
+    .bld-page-head__actions .btn-energy--primary {
+        margin-left: 0;
+    }
+}
+
 .bld-kpi-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

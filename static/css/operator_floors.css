@@ -26,6 +26,13 @@
 .floor-card.status-watch { border-left-color: #f59e0b; }
 .floor-card.status-critical { border-left-color: #ef4444; }
 
+.floor-trust-hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #b45309;
+}
+
 .floor-card__top {
     display: flex;
     justify-content: space-between;

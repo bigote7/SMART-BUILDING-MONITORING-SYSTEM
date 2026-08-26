@@ -15,6 +15,16 @@ from ml_engine.trust_overview import get_trust_overview
 from .models import Building, Floor, Room
 
 
+def _ensure_fresh_live_data(force: bool = False):
+    """Secours si Celery Beat n'injecte pas de mesures fraîches."""
+    try:
+        from ml_engine.live_ticks import maybe_refresh_live_data
+
+        return maybe_refresh_live_data(force=force)
+    except Exception:
+        return {"ran": False, "error": True}
+
+
 def operator_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -39,7 +49,10 @@ def _format_duration(seconds):
     return f"{hours} h {rest} min" if rest else f"{hours} h"
 
 
-def _building_status(open_alerts, critical_alerts, rooms_at_risk):
+def _building_status(
+    open_alerts, critical_alerts, rooms_at_risk, trust_issues=0
+):
+    # trust_issues est ignoré : le pill Healthy/Surveillance est métier uniquement.
     if critical_alerts > 0 or rooms_at_risk >= 2:
         return "critical"
     if open_alerts > 0 or rooms_at_risk > 0:
@@ -47,8 +60,71 @@ def _building_status(open_alerts, critical_alerts, rooms_at_risk):
     return "healthy"
 
 
-def _building_health(open_alerts, rooms_at_risk):
+def _alerts_energy_health(open_alerts, rooms_at_risk):
     return max(0, min(100, 100 - (open_alerts * 8) - (rooms_at_risk * 12)))
+
+
+def _empty_trust_counts():
+    return {"reliable": 0, "suspect": 0, "offline": 0, "unknown": 0}
+
+
+def _trust_health_from_counts(counts):
+    """Même pondération que la page capteurs / Fiabilité."""
+    total = (
+        counts.get("reliable", 0)
+        + counts.get("suspect", 0)
+        + counts.get("offline", 0)
+        + counts.get("unknown", 0)
+    )
+    if not total:
+        return 100
+    return round(
+        (
+            100 * counts.get("reliable", 0)
+            + 55 * counts.get("suspect", 0)
+            + 40 * counts.get("unknown", 0)
+            + 10 * counts.get("offline", 0)
+        )
+        / total
+    )
+
+
+def _trust_issues_from_counts(counts):
+    return counts.get("suspect", 0) + counts.get("offline", 0)
+
+
+def _merge_trust_counts(count_list):
+    merged = _empty_trust_counts()
+    for counts in count_list:
+        for key in merged:
+            merged[key] += counts.get(key, 0)
+    return merged
+
+
+def _trust_counts_by_room(room_ids):
+    """Agrège les SensorTrustSnapshot des capteurs actifs, par pièce."""
+    by_room = {rid: _empty_trust_counts() for rid in room_ids}
+    if not room_ids:
+        return by_room
+
+    from sensors.models import Sensor
+
+    rows = Sensor.objects.filter(
+        room_id__in=room_ids, status="active"
+    ).values_list("room_id", "trust_snapshot__status")
+
+    for room_id, status in rows:
+        bucket = by_room.setdefault(room_id, _empty_trust_counts())
+        if status in bucket:
+            bucket[status] += 1
+        else:
+            bucket["unknown"] += 1
+    return by_room
+
+
+def _building_health(open_alerts, rooms_at_risk, trust_counts=None):
+    """Santé métier : alertes ouvertes + pièces à risque énergie."""
+    return _alerts_energy_health(open_alerts, rooms_at_risk)
 
 
 @login_required
@@ -102,6 +178,19 @@ def operator_buildings(request):
             if bid is not None:
                 risk_by_building[bid] = risk_by_building.get(bid, 0) + 1
 
+    room_scope = list(
+        Room.objects.filter(floor__building_id__in=building_ids).values_list(
+            "id", "floor__building_id"
+        )
+    )
+    trust_by_room = _trust_counts_by_room([rid for rid, _bid in room_scope])
+    trust_by_building = {}
+    for rid, bid in room_scope:
+        trust_by_building.setdefault(bid, []).append(trust_by_room.get(rid, _empty_trust_counts()))
+    trust_by_building = {
+        bid: _merge_trust_counts(chunks) for bid, chunks in trust_by_building.items()
+    }
+
     recent_qs = (
         Alert.objects.filter(sensor__room__floor__building_id__in=building_ids)
         .select_related(
@@ -129,6 +218,8 @@ def operator_buildings(request):
         open_alerts = int(open_map.get(b.id, 0))
         critical_alerts = int(critical_map.get(b.id, 0))
         rooms_at_risk = int(risk_by_building.get(b.id, 0))
+        trust_counts = trust_by_building.get(b.id, _empty_trust_counts())
+        trust_issues = _trust_issues_from_counts(trust_counts)
         health = _building_health(open_alerts, rooms_at_risk)
         status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
 
@@ -150,6 +241,7 @@ def operator_buildings(request):
                 "open_alerts": open_alerts,
                 "critical_alerts": critical_alerts,
                 "rooms_at_risk": rooms_at_risk,
+                "trust_issues": trust_issues,
                 "health": health,
                 "status": status,
                 "floors_url": f"/building/operator/buildings/{b.id}/floors/",
@@ -211,6 +303,7 @@ def operator_buildings(request):
 @login_required
 @operator_required
 def operator_energy(request):
+    _ensure_fresh_live_data()
     buildings = list(
         Building.objects.filter(operators=request.user).distinct().order_by("name")
     )
@@ -275,6 +368,7 @@ def operator_energy(request):
 @operator_required
 def operator_trust(request):
     """Dashboard fiabilité / Trust Score des capteurs."""
+    _ensure_fresh_live_data()
     buildings = list(
         Building.objects.filter(operators=request.user).distinct().order_by("name")
     )
@@ -342,6 +436,7 @@ def operator_trust(request):
 @operator_required
 def operator_alerts(request):
     """Page unique des alertes / priorités opérateur."""
+    _ensure_fresh_live_data()
     buildings = list(
         Building.objects.filter(operators=request.user).distinct().order_by("name")
     )
@@ -387,6 +482,29 @@ def operator_alerts(request):
         "selected_building_id": selected_building_id,
         "overview": overview,
     })
+
+
+@login_required
+@operator_required
+@require_POST
+def operator_refresh_live(request):
+    """Force un tick live + recalcul Trust, puis recharge la page d'origine."""
+    stats = _ensure_fresh_live_data(force=True)
+    created = 0
+    if isinstance(stats, dict) and stats.get("tick"):
+        created = int(stats["tick"].get("created") or 0)
+    messages.success(
+        request,
+        f"Données rafraîchies ({created} nouvelle(s) mesure(s)). "
+        "Les scores de fiabilité ont été recalculés.",
+    )
+    next_url = (request.POST.get("next") or "").strip()
+    # Sécurité basique : rester sur le site opérateur
+    if next_url.startswith("/building/operator/") or next_url.startswith(
+        "/dashbord/operator/"
+    ):
+        return redirect(next_url)
+    return redirect("building:operator_trust")
 
 
 @login_required
@@ -559,6 +677,19 @@ def operator_floors(request, building_id):
         if fid is not None:
             risk_by_floor[fid] = risk_by_floor.get(fid, 0) + 1
 
+    room_scope = list(
+        Room.objects.filter(floor_id__in=floor_ids).values_list("id", "floor_id")
+    )
+    trust_by_room = _trust_counts_by_room([rid for rid, _fid in room_scope])
+    trust_by_floor = {}
+    for rid, fid in room_scope:
+        trust_by_floor.setdefault(fid, []).append(
+            trust_by_room.get(rid, _empty_trust_counts())
+        )
+    trust_by_floor = {
+        fid: _merge_trust_counts(chunks) for fid, chunks in trust_by_floor.items()
+    }
+
     floor_cards = []
     total_rooms = 0
     total_sensors = 0
@@ -571,6 +702,8 @@ def operator_floors(request, building_id):
         open_alerts = int(open_map.get(f.id, 0))
         critical_alerts = int(critical_map.get(f.id, 0))
         rooms_at_risk = int(risk_by_floor.get(f.id, 0))
+        trust_counts = trust_by_floor.get(f.id, _empty_trust_counts())
+        trust_issues = _trust_issues_from_counts(trust_counts)
         health = _building_health(open_alerts, rooms_at_risk)
         status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
 
@@ -588,6 +721,7 @@ def operator_floors(request, building_id):
                 "open_alerts": open_alerts,
                 "critical_alerts": critical_alerts,
                 "rooms_at_risk": rooms_at_risk,
+                "trust_issues": trust_issues,
                 "health": health,
                 "status": status,
                 "rooms_url": f"/building/operator/floors/{f.id}/rooms/",
@@ -717,6 +851,8 @@ def operator_rooms(request, floor_id):
                 if latest:
                     temp_by_room[room.id] = latest.normalized_value
 
+    trust_by_room = _trust_counts_by_room(room_ids)
+
     room_cards = []
     total_sensors = 0
     total_open = 0
@@ -729,6 +865,8 @@ def operator_rooms(request, floor_id):
         critical_alerts = int(critical_map.get(room.id, 0))
         at_risk = room.id in risk_room_ids
         rooms_at_risk = 1 if at_risk else 0
+        trust_counts = trust_by_room.get(room.id, _empty_trust_counts())
+        trust_issues = _trust_issues_from_counts(trust_counts)
         health = _building_health(open_alerts, rooms_at_risk)
         status = _building_status(open_alerts, critical_alerts, rooms_at_risk)
         room_type = room.type or "—"
@@ -747,6 +885,7 @@ def operator_rooms(request, floor_id):
                 "open_alerts": open_alerts,
                 "critical_alerts": critical_alerts,
                 "at_risk": at_risk,
+                "trust_issues": trust_issues,
                 "temperature": temp_by_room.get(room.id),
                 "health": health,
                 "status": status,

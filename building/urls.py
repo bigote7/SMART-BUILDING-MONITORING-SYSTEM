@@ -6,6 +6,7 @@ from .views import (
     operator_buildings,
     operator_energy,
     operator_floors,
+    operator_refresh_live,
     operator_resolve_alert,
     operator_rooms,
     operator_trust,
@@ -25,6 +26,11 @@ urlpatterns = [
     ),
     path("operator/api/kpi-history/", api_kpi_history, name="api_kpi_history"),
     path("operator/api/interventions/", api_interventions, name="api_interventions"),
+    path(
+        "operator/refresh-live/",
+        operator_refresh_live,
+        name="operator_refresh_live",
+    ),
     path("operator/buildings/<int:building_id>/floors/", operator_floors, name="operator_floors"),
     path("operator/floors/<int:floor_id>/rooms/", operator_rooms, name="operator_rooms"),
 ]

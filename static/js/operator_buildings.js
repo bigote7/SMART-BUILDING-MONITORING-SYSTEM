@@ -1,4 +1,4 @@
-/* Smart Building — Buildings hub JS */
+/* Smart Building — Hub bâtiments : recherche, tri et rendu des cartes */
 (function () {
   "use strict";
 
@@ -7,16 +7,12 @@
 
   const dashboard = JSON.parse(dataEl.textContent);
   const buildings = Array.isArray(dashboard.buildings) ? dashboard.buildings : [];
-  const kpis = dashboard.kpis || {};
 
-  const COLORS = {
-    primary: "#2563eb",
-    danger: "#ef4444",
-    warning: "#f59e0b",
-    success: "#10b981",
+  const STATUS = {
+    critical: { label: "Critique", cls: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
+    watch: { label: "Surveillance", cls: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
+    healthy: { label: "Opérationnel", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
   };
-
-  let viewMode = localStorage.getItem("sb_buildings_view") || "grid";
 
   function escapeHtml(str) {
     return String(str ?? "")
@@ -26,257 +22,130 @@
       .replace(/"/g, "&quot;");
   }
 
-  function formatDate(iso) {
-    if (!iso) return "—";
-    try {
-      return new Date(iso).toLocaleString("fr-FR", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch (_) {
-      return iso;
-    }
-  }
-
-  function statusLabel(status) {
-    if (status === "critical") return "Critique";
-    if (status === "watch") return "Surveillance";
-    return "Sain";
-  }
-
-  function animateCount(el, target, duration) {
-    const end = Number(target) || 0;
-    const t0 = performance.now();
-    function frame(now) {
-      const p = Math.min(1, (now - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = String(Math.round(end * eased));
-      if (p < 1) requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }
-
-  function hideSkeleton() {
-    document.getElementById("buildings-skeleton")?.classList.add("is-hidden");
-    document.getElementById("buildings-app")?.classList.remove("is-loading");
+  function healthTone(health) {
+    if (health >= 80) return { text: "text-emerald-600", bar: "linear-gradient(90deg,#10b981,#34d399)" };
+    if (health >= 50) return { text: "text-amber-600", bar: "linear-gradient(90deg,#d97706,#fbbf24)" };
+    return { text: "text-rose-600", bar: "linear-gradient(90deg,#e11d48,#fb7185)" };
   }
 
   function getFilters() {
     return {
       search: (document.getElementById("filter-search")?.value || "").trim().toLowerCase(),
       status: document.getElementById("filter-status")?.value || "",
-      floorsMin: document.getElementById("filter-floors")?.value,
       sort: document.getElementById("filter-sort")?.value || "name",
     };
   }
 
   function filteredBuildings() {
     const f = getFilters();
-    let list = buildings.filter((b) => {
+    const list = buildings.filter((b) => {
       if (f.status && b.status !== f.status) return false;
-      if (f.floorsMin !== "" && f.floorsMin != null) {
-        if ((b.floors_count || 0) < Number(f.floorsMin)) return false;
-      }
-      if (f.search) {
-        const blob = `${b.name} ${b.address}`.toLowerCase();
-        if (!blob.includes(f.search)) return false;
-      }
+      if (f.search && !`${b.name} ${b.address}`.toLowerCase().includes(f.search)) return false;
       return true;
     });
 
-    list = list.slice().sort((a, b) => {
+    return list.sort((a, b) => {
       if (f.sort === "alerts") return (b.open_alerts || 0) - (a.open_alerts || 0);
       if (f.sort === "risk") return (b.rooms_at_risk || 0) - (a.rooms_at_risk || 0);
       if (f.sort === "health") return (a.health || 0) - (b.health || 0);
       return String(a.name || "").localeCompare(String(b.name || ""), "fr");
     });
-    return list;
   }
 
-  function heatCells(b) {
-    const total = Math.max(6, Math.min(12, (b.rooms_count || 6)));
-    const risk = b.rooms_at_risk || 0;
-    const alerts = b.open_alerts || 0;
-    let html = "";
-    for (let i = 0; i < total; i++) {
-      let cls = "";
-      if (i < risk) cls = "danger";
-      else if (i < risk + Math.min(alerts, 3)) cls = "warn";
-      else if ((b.rooms_count || 0) === 0) cls = "muted";
-      html += `<span class="${cls}"></span>`;
-    }
-    return html;
-  }
-
-  function renderCard(b, index) {
-    const healthClass =
-      b.health >= 80 ? "" : b.health >= 50 ? "is-mid" : "is-low";
+  function metric(label, value, tone) {
     return `
-      <article class="bld-card glass-card status-${escapeHtml(b.status)}" role="listitem" style="animation-delay:${index * 40}ms">
-        <div>
-          <div class="bld-card__top">
-            <div class="bld-card__identity">
-              <span class="bld-card__icon" aria-hidden="true"><i class="fa-solid fa-building"></i></span>
-              <div>
-                <h3>${escapeHtml(b.name)}</h3>
-                <p><i class="fa-solid fa-location-dot"></i> ${escapeHtml(b.address || "Adresse non renseignée")}</p>
-              </div>
-            </div>
-            <span class="status-pill ${escapeHtml(b.status)}">${statusLabel(b.status)}</span>
-          </div>
+      <div class="rounded-xl border border-slate-200/70 bg-white/80 px-2 py-2.5 text-center">
+        <p class="text-[17px] leading-none font-extrabold m-0 tabular-nums ${tone || "text-slate-800"}">${value || 0}</p>
+        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1.5 m-0">${label}</p>
+      </div>`;
+  }
 
-          <div class="bld-stats">
-            <div class="bld-stat"><strong>${b.floors_count || 0}</strong><span>Étages</span></div>
-            <div class="bld-stat"><strong>${b.rooms_count || 0}</strong><span>Pièces</span></div>
-            <div class="bld-stat"><strong>${b.sensors_count || 0}</strong><span>Capteurs</span></div>
-            <div class="bld-stat"><strong>${b.open_alerts || 0}</strong><span>Alertes</span></div>
-            <div class="bld-stat"><strong>${b.rooms_at_risk || 0}</strong><span>Risque</span></div>
-            <div class="bld-stat"><strong>${b.health || 0}%</strong><span>Santé</span></div>
-          </div>
+  function renderCard(b) {
+    const health = Number(b.health ?? 100);
+    const tone = healthTone(health);
+    const status = STATUS[b.status] || STATUS.healthy;
+    const address = b.address || "Adresse non renseignée";
 
-          <div class="bld-health">
-            <div class="bld-health__label">
-              <span>Santé du bâtiment</span>
-              <span>${b.health || 0} %</span>
-            </div>
-            <div class="bld-health__bar ${healthClass}" data-health="${b.health || 0}">
-              <span></span>
-            </div>
+    return `
+      <article class="bld-card glass-card flex flex-col overflow-hidden" role="listitem">
+        <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-200/60">
+          <div class="min-w-0">
+            <h2 class="text-[17px] font-extrabold tracking-tight text-slate-900 m-0 truncate">${escapeHtml(b.name)}</h2>
+            <p class="flex items-center gap-1.5 text-xs text-slate-500 mt-1.5 m-0 truncate">
+              <i class="fa-solid fa-location-dot text-slate-400 text-[10px]" aria-hidden="true"></i>
+              ${escapeHtml(address)}
+            </p>
           </div>
-
-          <div class="mini-heat" aria-hidden="true">${heatCells(b)}</div>
+          <span class="inline-flex items-center gap-1.5 shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${status.cls}">
+            <span class="w-1.5 h-1.5 rounded-full ${status.dot}"></span>${status.label}
+          </span>
         </div>
 
-        <div class="bld-actions">
-          <a class="btn-energy btn-energy--primary" href="${escapeHtml(b.floors_url)}" aria-label="Entrer dans ${escapeHtml(b.name)}">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrer
-          </a>
-          <a class="btn-energy btn-energy--soft" href="${escapeHtml(b.floors_url)}">
-            <i class="fa-solid fa-layer-group"></i> Étages
-          </a>
-          <a class="btn-energy btn-energy--soft" href="${escapeHtml(b.energy_url)}">
-            <i class="fa-solid fa-bolt"></i> Énergie
-          </a>
-          <a class="btn-energy btn-energy--soft" href="${escapeHtml(b.trust_url)}">
-            <i class="fa-solid fa-heart-pulse"></i> Fiabilité
-          </a>
+        <div class="grid grid-cols-5 gap-2 px-4 py-4 bg-slate-50/60 border-b border-slate-200/60">
+          ${metric("Étages", b.floors_count)}
+          ${metric("Pièces", b.rooms_count)}
+          ${metric("Capteurs", b.sensors_count)}
+          ${metric("Alertes", b.open_alerts, b.open_alerts > 0 ? "text-rose-600" : "")}
+          ${metric("Risque", b.rooms_at_risk, b.rooms_at_risk > 0 ? "text-amber-600" : "")}
         </div>
-      </article>
-    `;
+
+        <div class="px-5 py-4 flex-1">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Santé du bâtiment</span>
+            <span class="text-sm font-extrabold tabular-nums ${tone.text}">${health}%</span>
+          </div>
+          <div class="health-bar h-2">
+            <span class="block h-full" data-target="${health}%" style="width:0;background:${tone.bar}"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 px-5 py-3.5 bg-slate-50/80 border-t border-slate-200/60">
+          <a href="${escapeHtml(b.floors_url)}" class="op-btn op-btn--primary text-xs no-underline">
+            <i class="fa-solid fa-arrow-right-to-city" aria-hidden="true"></i> Entrer
+          </a>
+          <a href="${escapeHtml(b.floors_url)}" class="op-btn op-btn--ghost text-xs no-underline">Étages</a>
+          <a href="${escapeHtml(b.energy_url)}" class="op-btn op-btn--ghost text-xs no-underline">Énergie</a>
+          <a href="${escapeHtml(b.trust_url)}" class="op-btn op-btn--ghost text-xs no-underline">Fiabilité</a>
+        </div>
+      </article>`;
   }
 
   function renderBuildings() {
-    const list = filteredBuildings();
     const grid = document.getElementById("buildings-grid");
     const empty = document.getElementById("buildings-empty");
-    const count = document.getElementById("buildings-count");
+    if (!grid || !empty) return;
 
-    if (count) count.textContent = String(list.length);
-
-    if (!buildings.length) {
-      if (empty) empty.hidden = false;
-      if (grid) {
-        grid.innerHTML = "";
-        grid.hidden = true;
-      }
-      return;
-    }
-
-    if (!list.length) {
-      if (empty) {
-        empty.hidden = false;
-        empty.querySelector("h3").textContent = "Aucun résultat";
-        empty.querySelector("p").textContent = "Modifiez vos filtres de recherche.";
-      }
-      if (grid) {
-        grid.innerHTML = "";
-        grid.hidden = true;
-      }
-      return;
-    }
-
-    if (empty) empty.hidden = true;
-    if (!grid) return;
-    grid.hidden = false;
-    grid.classList.toggle("is-list", viewMode === "list");
+    const list = filteredBuildings();
+    empty.classList.toggle("hidden", list.length > 0);
     grid.innerHTML = list.map(renderCard).join("");
 
+    // Les jauges partent de zéro puis s'animent vers leur valeur cible.
     requestAnimationFrame(() => {
-      grid.querySelectorAll(".bld-health__bar").forEach((bar) => {
-        const value = Number(bar.dataset.health || 0);
-        const fill = bar.querySelector("span");
-        if (fill) fill.style.width = `${value}%`;
+      grid.querySelectorAll("[data-target]").forEach((bar) => {
+        bar.style.width = bar.dataset.target;
       });
     });
   }
 
-  function initKpis() {
-    document.querySelectorAll("[data-count]").forEach((el) => {
-      animateCount(el, el.dataset.count, 900);
-    });
-
-    const maxRef = Math.max(
-      Number(kpis.rooms) || 1,
-      Number(kpis.sensors) || 1,
-      Number(kpis.floors) || 1,
-      1
-    );
-    const setBar = (id, value, color) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.style.background = color;
-      requestAnimationFrame(() => {
-        el.style.width = `${Math.min(100, (Number(value) / maxRef) * 100 || 8)}%`;
-      });
-    };
-    setBar("prog-floors", kpis.floors, COLORS.primary);
-    setBar("prog-rooms", kpis.rooms, "#0ea5e9");
-    setBar("prog-sensors", kpis.sensors, "#8b5cf6");
-    setBar("prog-alerts", kpis.open_alerts, COLORS.danger);
-    setBar("prog-risk", kpis.rooms_at_risk, COLORS.warning);
-    const healthEl = document.getElementById("prog-health");
-    if (healthEl) {
-      healthEl.style.background = COLORS.success;
-      requestAnimationFrame(() => {
-        healthEl.style.width = `${Number(kpis.health) || 0}%`;
-      });
-    }
+  function csv(v) {
+    return `"${String(v ?? "").replace(/"/g, '""')}"`;
   }
 
   function exportCsv() {
-    const list = filteredBuildings();
     const headers = [
-      "id",
-      "name",
-      "address",
-      "floors",
-      "rooms",
-      "sensors",
-      "open_alerts",
-      "rooms_at_risk",
-      "health",
-      "status",
+      "id", "nom", "adresse", "etages", "pieces", "capteurs",
+      "alertes_ouvertes", "zones_a_risque", "sante", "statut",
     ];
-    const lines = [headers.join(",")];
-    list.forEach((b) => {
-      lines.push(
-        [
-          b.id,
-          csv(b.name),
-          csv(b.address),
-          b.floors_count,
-          b.rooms_count,
-          b.sensors_count,
-          b.open_alerts,
-          b.rooms_at_risk,
-          b.health,
-          b.status,
-        ].join(",")
-      );
+    const rows = filteredBuildings().map((b) =>
+      [
+        b.id, csv(b.name), csv(b.address), b.floors_count, b.rooms_count,
+        b.sensors_count, b.open_alerts, b.rooms_at_risk, b.health, b.status,
+      ].join(",")
+    );
+
+    const blob = new Blob(["\ufeff" + [headers.join(","), ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8;",
     });
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -285,45 +154,16 @@
     URL.revokeObjectURL(url);
   }
 
-  function csv(v) {
-    return `"${String(v ?? "").replace(/"/g, '""')}"`;
-  }
-
-  function setView(mode) {
-    viewMode = mode;
-    localStorage.setItem("sb_buildings_view", mode);
-    document.querySelectorAll(".view-switch__btn").forEach((btn) => {
-      const active = btn.dataset.view === mode;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    renderBuildings();
-  }
-
-  function bindEvents() {
+  function init() {
     document.getElementById("btn-refresh")?.addEventListener("click", () => location.reload());
-    document.getElementById("btn-refresh-empty")?.addEventListener("click", () => location.reload());
     document.getElementById("btn-export")?.addEventListener("click", exportCsv);
 
-    ["filter-search", "filter-status", "filter-floors", "filter-sort"].forEach((id) => {
+    ["filter-search", "filter-status", "filter-sort"].forEach((id) => {
       const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener(id === "filter-search" ? "input" : "change", renderBuildings);
+      el?.addEventListener(id === "filter-search" ? "input" : "change", renderBuildings);
     });
 
-    document.querySelectorAll(".view-switch__btn").forEach((btn) => {
-      btn.addEventListener("click", () => setView(btn.dataset.view || "grid"));
-    });
-  }
-
-  function init() {
-    const t = document.querySelector("#update-time span");
-    if (t) t.textContent = "MAJ " + formatDate(dashboard.generated_at);
-
-    initKpis();
-    setView(viewMode);
-    bindEvents();
-    setTimeout(hideSkeleton, 420);
+    renderBuildings();
   }
 
   if (document.readyState === "loading") {

@@ -90,6 +90,9 @@
   function renderCard(floor, index) {
     const healthClass =
       floor.health >= 80 ? "" : floor.health >= 50 ? "is-mid" : "is-low";
+    const trustWarn = floor.trust_issues
+      ? `<p class="floor-trust-hint">${floor.trust_issues} capteur(s) à vérifier</p>`
+      : "";
     return `
       <article class="floor-card glass-card status-${escapeHtml(floor.status)}" role="listitem" style="animation-delay:${index * 40}ms">
         <div class="floor-card__top">
@@ -102,6 +105,7 @@
           </div>
           <span class="status-pill ${escapeHtml(floor.status)}">${statusLabel(floor.status)}</span>
         </div>
+        ${trustWarn}
 
         <div class="floor-stats">
           <div class="bld-stat"><strong>${floor.rooms_count || 0}</strong><span>Pièces</span></div>

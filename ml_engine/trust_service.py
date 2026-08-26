@@ -17,6 +17,7 @@ from sensors.models import Sensor, SensorData
 from .models import SensorTrustResult, SensorTrustSnapshot
 from .trust_rules import (
     TRUST_CONTINUOUS_TYPES,
+    TRUST_GAP_SOFT_SECONDS,
     TRUST_V2_ENABLED,
     TRUST_V2_GATE_AGENTS,
     TRUST_V2_METHOD,
@@ -33,6 +34,7 @@ __all__ = [
     "count_alerts_skipped_due_to_trust",
     "get_sensor_trust_payload",
     "mark_agents_skipped",
+    "should_skip_business_agents",
     "persist_trust_result",
     "refresh_trust_for_all_sensors",
     "run_trust_analysis_for_sensor_data",
@@ -116,13 +118,20 @@ def compute_trust_for_sensor_data(sensor_data):
 
     history = _recent_values(sensor, exclude_id=sensor_data.id)
     hist_values = [float(r.normalized_value) for r in history]
-    hist_ts = [r.timestamp for r in history]
     window_values = hist_values + [value]
-    window_ts = hist_ts + [timestamp]
+
+    # Désync = silence actuel (now − dernière mesure), pas le trou dû à
+    # l'arrêt du simulateur / seed 10 min. Un tick de rattrapage frais
+    # ne doit plus retomber à 65 (desync_hard).
+    age = (timezone.now() - timestamp).total_seconds()
+    if age < TRUST_GAP_SOFT_SECONDS:
+        gap_ts = None
+    else:
+        gap_ts = [timestamp - timedelta(seconds=age), timestamp]
 
     return score_window_rules(
         window_values,
-        timestamps=window_ts,
+        timestamps=gap_ts,
         sensor_type=sensor.sensor_type,
         peer_mean=_peer_mean(sensor),
     )
@@ -203,6 +212,13 @@ def persist_trust_result(sensor_data, trust, trust_v2=None):
     return result
 
 
+def should_skip_business_agents(trust):
+    """Skip énergie / occupation seulement si plus de données (offline)."""
+    if not trust:
+        return False
+    return (trust.get("status") or "") == "offline"
+
+
 def mark_agents_skipped(trust_result):
     if trust_result is None:
         return
@@ -236,11 +252,14 @@ def run_trust_analysis_for_sensor_data(sensor_data):
     return trust, result
 
 
-def refresh_trust_for_all_sensors():
+def refresh_trust_for_all_sensors(force: bool = False):
     """
     Recalcule le Trust Score (V1 + V2 optionnel) sur le dernier point
     de chaque capteur actif. Sert le rafraîchissement périodique Celery
     pour les salles sans flux MQTT live.
+
+    force=True : recalcule même si le dernier SensorData n'a pas changé
+    (après un changement de seuils).
     """
     stats = {
         "sensors": 0,
@@ -261,12 +280,16 @@ def refresh_trust_for_all_sensors():
             stats["skipped_no_data"] += 1
             continue
         snap = getattr(sensor, "trust_snapshot", None)
-        if snap is not None and snap.last_sensor_data_id == last.id:
+        if (
+            not force
+            and snap is not None
+            and snap.last_sensor_data_id == last.id
+        ):
             stats["skipped_unchanged"] += 1
             continue
         trust, result = run_trust_analysis_for_sensor_data(last)
         stats["updated"] += 1
-        if not trust.get("is_reliable"):
+        if should_skip_business_agents(trust):
             mark_agents_skipped(result)
             stats["unreliable"] += 1
     logger.info("Trust refresh: %s", stats)

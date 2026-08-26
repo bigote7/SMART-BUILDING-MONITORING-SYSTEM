@@ -16,6 +16,7 @@ from django.utils import timezone
 from ml_engine.trust_service import (
     mark_agents_skipped,
     run_trust_analysis_for_sensor_data,
+    should_skip_business_agents,
 )
 from sensors.models import Sensor, SensorData
 
@@ -130,7 +131,7 @@ class Command(BaseCommand):
                 created += 1
 
             trust, trust_result = run_trust_analysis_for_sensor_data(last_sd)
-            if not trust["is_reliable"]:
+            if should_skip_business_agents(trust):
                 mark_agents_skipped(trust_result)
                 skipped += 1
 

@@ -85,6 +85,7 @@
     align-items: center;
     gap: 6px;
     margin-top: 6px;
+    margin-right: 6px;
     padding: 5px 10px;
     border-radius: 999px;
     font-size: 11px;
@@ -92,6 +93,12 @@
     background: #fff7ed;
     color: #c2410c;
     border: 1px solid #fdba74;
+}
+
+.risk-flag--trust {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fcd34d;
 }
 
 .rooms-charts {

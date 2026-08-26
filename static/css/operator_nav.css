@@ -81,8 +81,9 @@
 .op-nav-links {
     display: flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-wrap: nowrap;
+    margin-left: auto;
 }
 
 .op-nav-link {
@@ -90,21 +91,23 @@
     align-items: center;
     gap: 8px;
     text-decoration: none;
-    color: rgba(255, 255, 255, 0.88);
+    color: rgba(255, 255, 255, 0.9);
     font-size: 13px;
     font-weight: 700;
-    padding: 9px 13px;
-    border-radius: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
     border: 1px solid transparent;
     background: transparent;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+        box-shadow 0.15s ease;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .op-nav-link:hover,
 .op-nav-link:focus-visible {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
     outline: none;
     color: #fff;
 }
@@ -121,14 +124,15 @@
 }
 
 .op-nav-link--ghost {
-    background: rgba(255, 255, 255, 0.08);
-    margin-left: 6px;
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.1);
+    margin-left: 10px;
+    border-color: rgba(255, 255, 255, 0.22);
+    padding-inline: 14px 16px;
 }
 
 .op-nav-link--ghost:hover {
-    background: rgba(248, 113, 113, 0.2);
-    border-color: rgba(252, 165, 165, 0.5);
+    background: rgba(248, 113, 113, 0.22);
+    border-color: rgba(252, 165, 165, 0.55);
 }
 
 .op-navbar__toggle {

@@ -1,0 +1,545 @@
+/* =========================================================
+   Smart Building — Thème opérateur unifié
+   Couche transverse chargée EN DERNIER sur les 6 pages
+   opérateur. Ne touche que la peau (couleurs, fonds,
+   bordures, ombres, rayons, transitions) : aucune règle de
+   layout (grid/flex/position) pour ne pas casser les pages.
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   1. Tokens — source de vérité unique
+   Les :root dupliqués dans energy/alerts/trust/room_detail
+   sont ici réalignés sur une seule palette bleue.
+   --------------------------------------------------------- */
+:root {
+    /* Fonds */
+    --bg-1: #f4f8ff;
+    --bg-2: #e6efff;
+    --surface: #ffffff;
+    --surface-sunken: #f8fafc;
+
+    /* Accent bleu */
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-deep: #1e40af;
+    --primary-soft: #eff6ff;
+    --primary-ring: rgba(37, 99, 235, 0.32);
+
+    /* Sémantique */
+    --danger: #e11d48;
+    --danger-soft: #fff1f2;
+    --warning: #d97706;
+    --warning-soft: #fffbeb;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+
+    /* Texte */
+    --text: #0f172a;
+    --text-soft: #334155;
+    --muted: #64748b;
+    --faint: #94a3b8;
+
+    /* Cartes */
+    --card: rgba(255, 255, 255, 0.86);
+    --border: rgba(15, 23, 42, 0.07);
+    --border-strong: rgba(15, 23, 42, 0.12);
+    --radius: 18px;
+    --radius-sm: 13px;
+    --radius-xs: 10px;
+
+    /* Élévations en couches : liseré net + diffusion large */
+    --elev-1:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 4px 12px rgba(15, 23, 42, 0.05);
+    --elev-2:
+        0 1px 2px rgba(15, 23, 42, 0.05),
+        0 10px 26px rgba(15, 23, 42, 0.07);
+    --elev-3:
+        0 1px 2px rgba(15, 23, 42, 0.06),
+        0 20px 44px rgba(30, 64, 175, 0.13);
+    --shadow: var(--elev-2);
+
+    /* Liseré haut qui donne le relief "verre" */
+    --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------------------------------------------------------
+   2. Arrière-plans — dégradé maillé + trame technique
+   Les taches radiales sont plus larges et moins saturées
+   que l'original : le fond respire au lieu de tacher.
+   --------------------------------------------------------- */
+.energy-body,
+.alerts-body,
+.trust-body,
+.op-body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+        radial-gradient(1100px 620px at 8% -8%, rgba(37, 99, 235, 0.13), transparent 62%),
+        radial-gradient(950px 560px at 96% 2%, rgba(14, 165, 233, 0.11), transparent 60%),
+        radial-gradient(1000px 700px at 50% 106%, rgba(99, 102, 241, 0.10), transparent 64%),
+        linear-gradient(168deg, var(--bg-1) 0%, var(--bg-2) 100%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Trame fine en surimpression : lecture "supervision IoT" */
+.energy-body::before,
+.alerts-body::before,
+.trust-body::before,
+.op-body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    background-image:
+        linear-gradient(to right, rgba(30, 64, 175, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 64, 175, 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 88% 62% at 50% 0%, #000 12%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 88% 62% at 50% 0%, #000 12%, transparent 78%);
+}
+
+/* Le contenu reste au-dessus de la trame (sans écraser sticky de la nav) */
+.energy-app,
+.alerts-app,
+.trust-app {
+    position: relative;
+    z-index: 1;
+}
+
+.op-navbar {
+    z-index: 1030;
+}
+
+.op-context {
+    z-index: 1020;
+}
+
+/* Écrans de chargement raccordés au nouveau fond */
+.energy-skeleton,
+.alerts-skeleton,
+.trust-skeleton {
+    background: linear-gradient(168deg, var(--bg-1), var(--bg-2));
+}
+
+.skeleton-card,
+.skeleton-block {
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, #e8eef7, #f8fafc, #e8eef7);
+    background-size: 200% 100%;
+}
+
+/* ---------------------------------------------------------
+   3. Cartes — traitement unique sur toutes les pages
+   --------------------------------------------------------- */
+.glass-card,
+.op-summary,
+.op-item,
+.op-advanced {
+    background: var(--card);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--elev-2), var(--sheen);
+    transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease),
+        border-color 0.28s var(--ease);
+}
+
+.op-item {
+    border-radius: var(--radius-sm);
+    box-shadow: var(--elev-1), var(--sheen);
+}
+
+.op-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    box-shadow: var(--elev-3), var(--sheen);
+}
+
+/* Cartes KPI : accent bleu au survol plutôt qu'une ombre grise */
+.kpi-premium {
+    border-radius: var(--radius);
+}
+
+.kpi-premium:hover {
+    transform: translateY(-3px);
+    border-color: rgba(37, 99, 235, 0.22);
+    box-shadow: var(--elev-3), var(--sheen);
+}
+
+.kpi-premium__icon {
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 14px rgba(30, 64, 175, 0.2);
+}
+
+.kpi-premium__label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+}
+
+.kpi-premium__value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+
+.kpi-premium__delta {
+    color: var(--faint);
+}
+
+/* Cartes bâtiments / étages / pièces rendues par JS */
+.bld-card,
+.floor-card,
+.room-card {
+    border-radius: var(--radius);
+    transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease),
+        border-color 0.28s var(--ease);
+}
+
+.bld-card:hover,
+.floor-card:hover,
+.room-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(37, 99, 235, 0.2);
+    box-shadow: var(--elev-3), var(--sheen);
+}
+
+/* Blocs de décision : pastels adoucis, liseré de statut à gauche */
+.op-decision {
+    border-radius: var(--radius-sm);
+    border-color: var(--border);
+    border-left: 3px solid var(--faint);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
+}
+
+.op-decision.is-ok {
+    border-color: var(--border);
+    border-left-color: var(--success);
+    background: var(--success-soft);
+}
+
+.op-decision.is-warn {
+    border-color: var(--border);
+    border-left-color: var(--warning);
+    background: var(--warning-soft);
+}
+
+.op-decision.is-danger {
+    border-color: var(--border);
+    border-left-color: var(--danger);
+    background: var(--danger-soft);
+}
+
+/* Section repliable "avancé" */
+.op-advanced {
+    border-radius: var(--radius);
+    box-shadow: var(--elev-1), var(--sheen);
+}
+
+.op-advanced > summary {
+    color: var(--primary-deep);
+}
+
+.op-advanced > summary::after {
+    border-radius: var(--radius-xs);
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+}
+
+/* Panneaux de filtres */
+.energy-filters,
+.bld-filters {
+    border-radius: var(--radius);
+}
+
+/* ---------------------------------------------------------
+   4. Boutons & badges
+   --------------------------------------------------------- */
+.op-btn,
+.btn-energy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease),
+        background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.op-btn--primary,
+.btn-energy--primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.26);
+}
+
+.op-btn--primary:hover,
+.btn-energy--primary:hover {
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.34);
+}
+
+.op-btn--ghost,
+.btn-energy--ghost {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: var(--border-strong);
+    color: var(--primary-dark);
+    box-shadow: var(--elev-1);
+}
+
+.op-btn--ghost:hover,
+.btn-energy--ghost:hover {
+    background: #fff;
+    border-color: rgba(37, 99, 235, 0.3);
+}
+
+.op-btn:focus-visible,
+.btn-energy:focus-visible,
+.op-context__btn:focus-visible {
+    outline: 3px solid var(--primary-ring);
+    outline-offset: 2px;
+}
+
+/* Badge "données live" : pastille avec halo radar */
+.live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    border: 1px solid rgba(5, 150, 105, 0.24);
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.live-badge__dot {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: var(--success);
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+}
+
+.live-badge__dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: sbPing 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes sbPing {
+    0% { transform: scale(1); opacity: 0.7; }
+    75%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+/* ---------------------------------------------------------
+   5. Barre de contexte & fil d'Ariane
+   --------------------------------------------------------- */
+.op-context {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+}
+
+.op-context__btn {
+    border-radius: var(--radius-xs);
+    font-weight: 700;
+}
+
+/* ---------------------------------------------------------
+   6. Typographie & titres
+   --------------------------------------------------------- */
+.energy-header h1,
+.op-head h1 {
+    letter-spacing: -0.025em;
+    color: var(--text);
+}
+
+.energy-header p,
+.op-head p {
+    color: var(--muted);
+}
+
+.section-head h2,
+.op-section__head h2 {
+    letter-spacing: -0.015em;
+}
+
+/* Les chiffres restent alignés colonne par colonne */
+.kpi-premium__value,
+.op-metric__value,
+.bld-card__stat strong,
+table td,
+table th {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------
+   7. Tableaux
+   --------------------------------------------------------- */
+.op-table,
+.table {
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.op-table thead th,
+.table thead th {
+    background: var(--surface-sunken);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border-strong);
+}
+
+.op-table tbody tr,
+.table tbody tr {
+    transition: background 0.15s ease;
+}
+
+.op-table tbody tr:hover,
+.table tbody tr:hover {
+    background: var(--primary-soft);
+}
+
+/* ---------------------------------------------------------
+   8. Champs de formulaire
+   --------------------------------------------------------- */
+.filter-field select,
+.filter-field input,
+.energy-filters select,
+.energy-filters input,
+.form-select,
+.form-control {
+    border-radius: var(--radius-xs);
+    border-color: var(--border-strong);
+    background: rgba(255, 255, 255, 0.95);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.filter-field select:focus,
+.filter-field input:focus,
+.form-select:focus,
+.form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+    outline: none;
+}
+
+/* ---------------------------------------------------------
+   9. Barres de progression / jauges de santé
+   --------------------------------------------------------- */
+.kpi-progress,
+.health-bar,
+.bld-card__health {
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.07);
+    overflow: hidden;
+}
+
+.kpi-progress > span,
+.health-bar > span {
+    border-radius: 999px;
+    transition: width 0.85s var(--ease);
+}
+
+/* ---------------------------------------------------------
+   10. Barre de défilement
+   --------------------------------------------------------- */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(37, 99, 235, 0.34) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(37, 99, 235, 0.3);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(37, 99, 235, 0.5);
+    background-clip: content-box;
+}
+
+/* ---------------------------------------------------------
+   11. Mobile — les effets coûteux sont retirés
+   --------------------------------------------------------- */
+@media (max-width: 768px) {
+    .energy-body::before,
+    .alerts-body::before,
+    .trust-body::before,
+    .op-body::before {
+        display: none;
+    }
+
+    .glass-card,
+    .op-summary,
+    .op-item,
+    .op-advanced {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: rgba(255, 255, 255, 0.96);
+    }
+
+    .bld-card:hover,
+    .floor-card:hover,
+    .room-card:hover,
+    .kpi-premium:hover,
+    .op-item:hover {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

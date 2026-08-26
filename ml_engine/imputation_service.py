@@ -13,12 +13,12 @@ from django.utils import timezone
 from sensors.models import Sensor, SensorData
 
 from .imputation import METHOD_LINEAR, impute
-from .trust_rules import TRUST_CONTINUOUS_TYPES, TRUST_GAP_SOFT_SECONDS, TRUST_WINDOW_SIZE
+from .trust_rules import TRUST_CONTINUOUS_TYPES, TRUST_WINDOW_SIZE
 
 logger = logging.getLogger(__name__)
 
-# Trou minimal pour déclencher une reconstruction (s)
-IMPUTATION_GAP_SECONDS = TRUST_GAP_SOFT_SECONDS  # 45
+# Trou minimal pour déclencher une reconstruction (s) — calé MQTT, pas le gap Trust démo
+IMPUTATION_GAP_SECONDS = 45
 # Espacement cible entre points reconstruits (s)
 IMPUTATION_STEP_SECONDS = 15
 # Cap anti-explosion si capteur longuement offline

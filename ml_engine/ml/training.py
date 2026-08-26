@@ -149,7 +149,8 @@ def train_all_sensor_models():
 # ==========================================================
 
 FORECAST_TRAINING_DAYS = 7
-FORECAST_MIN_POINTS = 2000
+# ~2h de série 5s après lags/horizon ; seed 7j interpolé en donne largement plus
+FORECAST_MIN_POINTS = 500
 
 
 def train_forecast_model_for_sensor(sensor):

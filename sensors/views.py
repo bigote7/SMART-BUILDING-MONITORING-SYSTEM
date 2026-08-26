@@ -90,6 +90,13 @@ def _trust_level_meta(status):
 @login_required
 @operator_required
 def operator_room_detail(request, room_id):
+    try:
+        from ml_engine.live_ticks import maybe_refresh_live_data
+
+        maybe_refresh_live_data(force=False)
+    except Exception:
+        pass
+
     room = get_object_or_404(
         Room.objects.select_related("floor", "floor__building")
         .filter(floor__building__operators=request.user)

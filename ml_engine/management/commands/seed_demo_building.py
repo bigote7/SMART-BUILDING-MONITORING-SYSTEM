@@ -22,6 +22,7 @@ from ml_engine.realistic_data import generate_realistic_room
 from ml_engine.trust_service import (
     mark_agents_skipped,
     run_trust_analysis_for_sensor_data,
+    should_skip_business_agents,
 )
 from sensors.models import Sensor, SensorData
 
@@ -383,9 +384,6 @@ class Command(BaseCommand):
                 )
 
         created = SensorData.objects.bulk_create(batch, batch_size=500)
-        for sd, src in zip(created, batch):
-            sd.timestamp = src.timestamp
-        SensorData.objects.bulk_update(created, ["timestamp"], batch_size=500)
         self.stdout.write(f"{room.name} : {len(created)} mesures ({hours} h)")
         return len(created)
 
@@ -440,7 +438,7 @@ class Command(BaseCommand):
             if last is None:
                 return ""
             trust, result = run_trust_analysis_for_sensor_data(last)
-            if not trust.get("is_reliable"):
+            if should_skip_business_agents(trust):
                 mark_agents_skipped(result)
             return (
                 f"{hum.sensor_code} -> V1 {trust.get('score')} "

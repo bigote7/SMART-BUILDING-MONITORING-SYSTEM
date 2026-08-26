@@ -5,202 +5,189 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mes bâtiments · Smart Building</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            corePlugins: { preflight: false },
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/operator_energy.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/operator_buildings.css' %}?v=3">
-    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_buildings.css' %}?v=2">
 </head>
-<body class="energy-body">
+<body class="op-body font-sans">
 
-    <div id="buildings-skeleton" class="energy-skeleton" aria-hidden="true">
-        <div class="skeleton-bar"></div>
-        <div class="container py-4">
-            <div class="row g-3 mb-4">
-                <div class="col-md-3"><div class="skeleton-card"></div></div>
-                <div class="col-md-3"><div class="skeleton-card"></div></div>
-                <div class="col-md-3"><div class="skeleton-card"></div></div>
-                <div class="col-md-3"><div class="skeleton-card"></div></div>
+    {% include "building/includes/operator_nav.html" with nav_active="buildings" %}
+
+    <main class="relative z-[1] w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-6 pb-16">
+
+        <header class="bld-page-head">
+            <div class="bld-page-head__title">
+                <h1>Mes bâtiments</h1>
+                <p>Supervision en temps réel des bâtiments assignés</p>
             </div>
-            <div class="skeleton-block"></div>
-        </div>
-    </div>
 
-    <div id="buildings-app" class="energy-app is-loading">
-        {% include "building/includes/operator_nav.html" with nav_active="buildings" %}
+            <div class="bld-page-head__actions" role="toolbar" aria-label="Actions page">
+                <span class="live-badge">
+                    <span class="live-badge__dot" aria-hidden="true"></span>
+                    Données live
+                </span>
+                <button type="button" id="btn-refresh" class="btn-energy btn-energy--ghost">
+                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser
+                </button>
+                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_energy' %}">
+                    <i class="fa-solid fa-bolt" aria-hidden="true"></i> Vue énergie
+                </a>
+                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_trust' %}">
+                    <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Fiabilité
+                </a>
+                <button type="button" id="btn-export" class="btn-energy btn-energy--primary">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
+                </button>
+            </div>
+        </header>
 
-        <section class="op-context" aria-label="Contexte de navigation">
-            <div class="op-context__inner">
-                <nav class="op-context__path" aria-label="Fil d'Ariane">
-                    <span class="is-current">Mes bâtiments</span>
-                </nav>
-                <div class="op-context__actions">
-                    <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_energy' %}">
-                        <i class="fa-solid fa-bolt"></i> Vue énergie
-                    </a>
-                    <a class="op-context__btn" href="{% url 'building:operator_trust' %}">
-                        <i class="fa-solid fa-heart-pulse"></i> Fiabilité capteurs
-                    </a>
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5" aria-label="Indicateurs clés">
+            <article class="glass-card p-5">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                    <span class="kpi-premium__label">Bâtiments</span>
+                    <span class="w-10 h-10 rounded-xl grid place-items-center text-white text-base shrink-0" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8)">
+                        <i class="fa-solid fa-city" aria-hidden="true"></i>
+                    </span>
                 </div>
+                <p class="text-[28px] leading-none font-extrabold tracking-tight text-slate-900 m-0 tabular-nums">{{ kpis.buildings|default:0 }}</p>
+                <p class="text-xs text-slate-400 mt-2 m-0">Assignés à votre périmètre</p>
+            </article>
+
+            <article class="glass-card p-5">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                    <span class="kpi-premium__label">Étages</span>
+                    <span class="w-10 h-10 rounded-xl grid place-items-center text-white text-base shrink-0" style="background:linear-gradient(135deg,#6366f1,#4338ca)">
+                        <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <p class="text-[28px] leading-none font-extrabold tracking-tight text-slate-900 m-0 tabular-nums">{{ kpis.floors|default:0 }}</p>
+                <p class="text-xs text-slate-400 mt-2 m-0">{{ kpis.rooms|default:0 }} pièces instrumentées</p>
+            </article>
+
+            <article class="glass-card p-5">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                    <span class="kpi-premium__label">Capteurs</span>
+                    <span class="w-10 h-10 rounded-xl grid place-items-center text-white text-base shrink-0" style="background:linear-gradient(135deg,#0ea5e9,#0369a1)">
+                        <i class="fa-solid fa-microchip" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <p class="text-[28px] leading-none font-extrabold tracking-tight text-slate-900 m-0 tabular-nums">{{ kpis.sensors|default:0 }}</p>
+                <p class="text-xs text-slate-400 mt-2 m-0">Flux télémétriques supervisés</p>
+            </article>
+
+            <article class="glass-card p-5">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                    <span class="kpi-premium__label">Santé globale</span>
+                    <span class="w-10 h-10 rounded-xl grid place-items-center text-white text-base shrink-0" style="background:linear-gradient(135deg,#10b981,#047857)">
+                        <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <p class="text-[28px] leading-none font-extrabold tracking-tight m-0 tabular-nums {% if kpis.health >= 80 %}text-emerald-600{% elif kpis.health >= 50 %}text-amber-600{% else %}text-rose-600{% endif %}">{{ kpis.health|default:100 }}%</p>
+                <p class="text-xs text-slate-400 mt-2 m-0">Indice métier consolidé</p>
+            </article>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6" aria-label="Points d'attention">
+            <div class="op-decision {% if kpis.open_alerts > 0 %}is-danger{% else %}is-ok{% endif %} flex items-center justify-between gap-3 p-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="op-decision__icon w-10 h-10 rounded-xl grid place-items-center shrink-0">
+                        <i class="fa-solid {% if kpis.open_alerts > 0 %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="text-[15px] font-extrabold m-0">{{ kpis.open_alerts|default:0 }} alerte{{ kpis.open_alerts|pluralize }} ouverte{{ kpis.open_alerts|pluralize }}</h3>
+                        <p class="m-0">{% if kpis.open_alerts > 0 %}Anomalies en attente de prise en charge{% else %}Aucune alerte active sur votre périmètre{% endif %}</p>
+                    </div>
+                </div>
+                <a href="{% url 'building:operator_alerts' %}" class="text-xs font-extrabold text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 no-underline">
+                    Voir détails <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i>
+                </a>
+            </div>
+
+            <div class="op-decision {% if kpis.rooms_at_risk > 0 %}is-warn{% else %}is-ok{% endif %} flex items-center justify-between gap-3 p-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="op-decision__icon w-10 h-10 rounded-xl grid place-items-center shrink-0">
+                        <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="text-[15px] font-extrabold m-0">{{ kpis.rooms_at_risk|default:0 }} zone{{ kpis.rooms_at_risk|pluralize }} à risque énergie</h3>
+                        <p class="m-0">{% if kpis.rooms_at_risk > 0 %}Surchauffe détectée sans occupation{% else %}Régulation thermique conforme{% endif %}</p>
+                    </div>
+                </div>
+                <a href="{% url 'building:operator_energy' %}" class="text-xs font-extrabold text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 no-underline">
+                    Inspecter <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i>
+                </a>
             </div>
         </section>
 
-        <main class="energy-main container-xl">
-            <header class="energy-header fade-in">
-                <div class="energy-header__text">
-                    <h1>Mes bâtiments</h1>
-                    <p>Supervision en temps réel des bâtiments assignés</p>
-                </div>
-                <div class="energy-header__actions">
-                    <span class="live-badge">
-                        <span class="live-badge__dot" aria-hidden="true"></span>
-                        Données Live
-                    </span>
-                    <span class="update-time" id="update-time">
-                        <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                        <span>—</span>
-                    </span>
-                    <button type="button" class="btn-energy btn-energy--ghost" id="btn-refresh" aria-label="Actualiser">
-                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser
-                    </button>
-                    <button type="button" class="btn-energy btn-energy--primary" id="btn-export" aria-label="Exporter CSV">
-                        <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
-                    </button>
-                </div>
-            </header>
+        <div class="glass-card flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 p-4 mb-6">
+            <div class="relative flex-1 lg:max-w-md">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
+                <input type="search" id="filter-search"
+                       placeholder="Rechercher un bâtiment, une adresse…"
+                       aria-label="Rechercher un bâtiment"
+                       class="form-control w-full pl-10 pr-3 py-2.5 text-sm text-slate-700 border">
+            </div>
 
-            <!-- KPI -->
-            <section class="bld-kpi-row" aria-label="Indicateurs clés">
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon kpi-premium__icon--primary"><i class="fa-solid fa-city"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Bâtiments</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.buildings }}">0</p>
-                        <p class="kpi-premium__delta">Assignés à vous</p>
-                        <div class="kpi-progress"><span style="width:100%;background:#2563eb"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#6366f1,#2563eb)"><i class="fa-solid fa-layer-group"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Étages</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.floors }}">0</p>
-                        <p class="kpi-premium__delta">Total</p>
-                        <div class="kpi-progress"><span id="prog-floors"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)"><i class="fa-solid fa-door-open"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Pièces</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.rooms }}">0</p>
-                        <p class="kpi-premium__delta">Total</p>
-                        <div class="kpi-progress"><span id="prog-rooms"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon" style="background:linear-gradient(135deg,#8b5cf6,#6366f1)"><i class="fa-solid fa-microchip"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Capteurs</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.sensors }}">0</p>
-                        <p class="kpi-premium__delta">Déployés</p>
-                        <div class="kpi-progress"><span id="prog-sensors"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon kpi-premium__icon--danger"><i class="fa-solid fa-bell"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Alertes ouvertes</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.open_alerts }}">0</p>
-                        <p class="kpi-premium__delta">Toutes catégories</p>
-                        <div class="kpi-progress"><span id="prog-alerts"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card">
-                    <div class="kpi-premium__icon kpi-premium__icon--warning"><i class="fa-solid fa-bolt"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Pièces à risque</p>
-                        <p class="kpi-premium__value" data-count="{{ kpis.rooms_at_risk }}">0</p>
-                        <p class="kpi-premium__delta">Énergie</p>
-                        <div class="kpi-progress"><span id="prog-risk"></span></div>
-                    </div>
-                </article>
-                <article class="kpi-premium glass-card bld-kpi-health">
-                    <div class="kpi-premium__icon kpi-premium__icon--success"><i class="fa-solid fa-heart-pulse"></i></div>
-                    <div class="kpi-premium__body">
-                        <p class="kpi-premium__label">Santé globale</p>
-                        <p class="kpi-premium__value"><span data-count="{{ kpis.health }}">0</span>%</p>
-                        <p class="kpi-premium__delta">Indice moyen</p>
-                        <div class="kpi-progress"><span id="prog-health"></span></div>
-                    </div>
-                </article>
-            </section>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <label class="filter-field flex items-center gap-2 text-xs font-bold text-slate-500">
+                    <i class="fa-solid fa-filter text-slate-400" aria-hidden="true"></i>
+                    <span>Statut</span>
+                    <select id="filter-status" class="form-select py-1.5 px-2.5 text-xs font-bold text-slate-700 border">
+                        <option value="">Tous</option>
+                        <option value="healthy">Opérationnel</option>
+                        <option value="watch">Surveillance</option>
+                        <option value="critical">Critique</option>
+                    </select>
+                </label>
 
-            <!-- Filters -->
-            <section class="energy-filters glass-card slide-up" aria-label="Filtres bâtiments">
-                <div class="energy-filters__client bld-filters">
-                    <div class="filter-field filter-field--grow">
-                        <label for="filter-search"><i class="fa-solid fa-magnifying-glass"></i> Recherche</label>
-                        <input type="search" id="filter-search" class="form-control energy-input" placeholder="Bâtiment, adresse…" aria-label="Recherche">
-                    </div>
-                    <div class="filter-field">
-                        <label for="filter-status"><i class="fa-solid fa-filter"></i> Statut</label>
-                        <select id="filter-status" class="form-select energy-select" aria-label="Statut">
-                            <option value="">Tous</option>
-                            <option value="healthy">Normal</option>
-                            <option value="watch">En alerte / Surveillance</option>
-                            <option value="critical">Critique</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filter-floors"><i class="fa-solid fa-layer-group"></i> Étages min.</label>
-                        <input type="number" id="filter-floors" class="form-control energy-input" min="0" placeholder="0" aria-label="Nombre d'étages minimum">
-                    </div>
-                    <div class="filter-field">
-                        <label for="filter-sort"><i class="fa-solid fa-arrow-down-a-z"></i> Tri</label>
-                        <select id="filter-sort" class="form-select energy-select" aria-label="Tri">
-                            <option value="name">Nom</option>
-                            <option value="alerts">Alertes</option>
-                            <option value="risk">Risque énergie</option>
-                            <option value="health">Santé</option>
-                        </select>
-                    </div>
-                    <div class="view-switch" role="group" aria-label="Mode d'affichage">
-                        <button type="button" class="view-switch__btn is-active" data-view="grid" aria-pressed="true">
-                            <i class="fa-solid fa-grip"></i> Grille
-                        </button>
-                        <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">
-                            <i class="fa-solid fa-list"></i> Liste
-                        </button>
-                    </div>
-                </div>
-            </section>
+                <label class="filter-field flex items-center gap-2 text-xs font-bold text-slate-500">
+                    <i class="fa-solid fa-arrow-down-wide-short text-slate-400" aria-hidden="true"></i>
+                    <span>Tri</span>
+                    <select id="filter-sort" class="form-select py-1.5 px-2.5 text-xs font-bold text-slate-700 border">
+                        <option value="name">Nom</option>
+                        <option value="alerts">Alertes</option>
+                        <option value="risk">Risque énergie</option>
+                        <option value="health">Santé</option>
+                    </select>
+                </label>
+            </div>
+        </div>
 
-            <!-- Buildings -->
-            <section class="energy-section" aria-labelledby="buildings-title">
-                <div class="section-head">
-                    <h2 id="buildings-title"><i class="fa-solid fa-building"></i> Bâtiments assignés</h2>
-                    <span class="section-count" id="buildings-count">0</span>
-                </div>
+        <div id="buildings-empty" class="glass-card hidden p-12 text-center">
+            <span class="w-12 h-12 mx-auto mb-3 rounded-full grid place-items-center bg-slate-100 text-slate-400 text-xl">
+                <i class="fa-solid fa-building-circle-xmark" aria-hidden="true"></i>
+            </span>
+            <h3 class="text-base font-extrabold text-slate-800 m-0">Aucun bâtiment trouvé</h3>
+            <p class="text-sm text-slate-500 mt-1.5 m-0">Ajustez votre recherche ou réinitialisez les filtres.</p>
+        </div>
 
-                <div id="buildings-empty" class="empty-state glass-card" hidden>
-                    <div class="empty-state__icon"><i class="fa-solid fa-building-circle-xmark"></i></div>
-                    <h3>Aucun bâtiment assigné</h3>
-                    <p>Veuillez contacter un administrateur pour obtenir un accès.</p>
-                    <button type="button" class="btn-energy btn-energy--primary" id="btn-refresh-empty">
-                        <i class="fa-solid fa-rotate"></i> Actualiser
-                    </button>
-                </div>
-
-                <div id="buildings-grid" class="bld-grid" role="list"></div>
-            </section>
-        </main>
-    </div>
+        <div id="buildings-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" role="list"></div>
+    </main>
 
     {{ dashboard|json_script:"buildings-dashboard-data" }}
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'js/operator_nav.js' %}?v=3"></script>
-    <script src="{% static 'js/operator_buildings.js' %}?v=4"></script>
+    <script src="{% static 'js/operator_nav.js' %}?v=4"></script>
+    <script src="{% static 'js/operator_buildings.js' %}?v=11"></script>
 </body>
 </html>
