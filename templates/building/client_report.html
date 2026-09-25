@@ -1,0 +1,52 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapport · {{ selected_building.name|default:"Mon bureau" }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_health.css' %}?v=1">
+    <style>
+        body { max-width: 720px; margin: 0 auto; padding: 32px 20px; font-family: Inter, sans-serif; color: #0f172a; }
+        .client-report h1 { font-size: 1.5rem; margin: 0 0 8px; }
+        .client-report .score { font-size: 2.5rem; font-weight: 800; margin: 16px 0; }
+        .client-report table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        .client-report td { padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
+        .no-print { margin-bottom: 20px; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="client-report">
+    <div class="no-print">
+        <button type="button" onclick="window.print()">Imprimer / PDF</button>
+        <a href="{% url 'building:client_dashboard' %}{% if selected_building_id %}?building_id={{ selected_building_id }}{% endif %}">Retour tableau de bord</a>
+        ·
+        <a href="{% url 'accounts:client_logout' %}">Déconnexion</a>
+    </div>
+
+    <h1>État de mon bureau</h1>
+    <p>{% if selected_building %}{{ selected_building.name }}{% else %}Synthèse{% endif %} · {{ days }} derniers jours</p>
+
+    <p class="score">{{ health.overall_score }}/100</p>
+    <p><strong>{{ health.level_label }}</strong></p>
+
+    <table>
+        {% for key, dim in health.dimensions.items %}
+        <tr>
+            <td>{{ dim.label }}</td>
+            <td align="right"><strong>{{ dim.score }}/100</strong></td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <p>{{ alerts_overview.kpis.open_total|default:0 }} alerte(s) ouverte(s) · {{ interventions_count }} intervention(s) sur la période</p>
+
+    {% if health.energy_tip %}
+    <p><strong>Conseil :</strong> {{ health.energy_tip }}</p>
+    {% endif %}
+
+    <p style="font-size:0.8rem;color:#64748b;margin-top:32px;">Smart Building · {{ generated_at|date:"d/m/Y" }}</p>
+</body>
+</html>

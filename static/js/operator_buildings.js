@@ -11,7 +11,7 @@
   const STATUS = {
     critical: { label: "Critique", cls: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
     watch: { label: "Surveillance", cls: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
-    healthy: { label: "Opérationnel", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
+    healthy: { label: "OK", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
   };
 
   function escapeHtml(str) {
@@ -86,12 +86,12 @@
           ${metric("Pièces", b.rooms_count)}
           ${metric("Capteurs", b.sensors_count)}
           ${metric("Alertes", b.open_alerts, b.open_alerts > 0 ? "text-rose-600" : "")}
-          ${metric("Risque", b.rooms_at_risk, b.rooms_at_risk > 0 ? "text-amber-600" : "")}
+          ${metric("Énergie", b.rooms_at_risk, b.rooms_at_risk > 0 ? "text-amber-600" : "")}
         </div>
 
         <div class="px-5 py-4 flex-1">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Santé du bâtiment</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Indice santé</span>
             <span class="text-sm font-extrabold tabular-nums ${tone.text}">${health}%</span>
           </div>
           <div class="health-bar h-2">
@@ -103,7 +103,8 @@
           <a href="${escapeHtml(b.floors_url)}" class="op-btn op-btn--primary text-xs no-underline">
             <i class="fa-solid fa-arrow-right-to-city" aria-hidden="true"></i> Entrer
           </a>
-          <a href="${escapeHtml(b.floors_url)}" class="op-btn op-btn--ghost text-xs no-underline">Étages</a>
+          <a href="${escapeHtml(b.health_url)}" class="op-btn op-btn--ghost text-xs no-underline">Santé</a>
+          <a href="${escapeHtml(b.report_url)}" class="op-btn op-btn--ghost text-xs no-underline">Rapport</a>
           <a href="${escapeHtml(b.energy_url)}" class="op-btn op-btn--ghost text-xs no-underline">Énergie</a>
           <a href="${escapeHtml(b.trust_url)}" class="op-btn op-btn--ghost text-xs no-underline">Fiabilité</a>
         </div>

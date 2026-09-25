@@ -16,15 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-from django.shortcuts import redirect
-
-
-def home_redirect(request):
-    return redirect("accounts:operator_login")
+from accounts.views import home
 
 
 urlpatterns = [
-    path("", home_redirect, name="home"),
+    path("", home, name="home"),
     path("admin/", admin.site.urls),
     path("dashbord/", include("sensors.urls")),
     path("building/", include("building.urls")),

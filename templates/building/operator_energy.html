@@ -178,6 +178,24 @@
                 </p>
             </section>
 
+            <section class="glass-card op-action-guide" aria-label="Que faire">
+                <h2 class="op-action-guide__title"><i class="fa-solid fa-list-check"></i> Que faire ?</h2>
+                <ul class="op-action-guide__list">
+                    {% if overview.kpis.rooms_at_risk %}
+                    <li><strong>Gaspillage live :</strong> baisser la consigne HVAC ou couper le chauffage dans les pièces vides listées ci-dessous ; vérifier la présence sur le terrain.</li>
+                    {% endif %}
+                    {% if overview.kpis.predicted_waste %}
+                    <li><strong>Risque anticipé :</strong> planifier une vérification des consignes et de l'occupation dans les ~2 prochaines heures.</li>
+                    {% endif %}
+                    {% if overview.kpis.open_alerts %}
+                    <li><strong>Alertes ouvertes :</strong> consulter la page Alertes, ouvrir la pièce, puis acquitter après action ou vérification.</li>
+                    {% endif %}
+                    {% if not overview.kpis.rooms_at_risk and not overview.kpis.predicted_waste and not overview.kpis.open_alerts %}
+                    <li>Aucune action urgente. Surveiller les indicateurs ou consulter « Toutes les pièces » pour l'inventaire.</li>
+                    {% endif %}
+                </ul>
+            </section>
+
             {# KPI simples #}
             <section class="kpi-row kpi-row--4" aria-label="Indicateurs clés">
                 <article class="kpi-premium glass-card fade-in">

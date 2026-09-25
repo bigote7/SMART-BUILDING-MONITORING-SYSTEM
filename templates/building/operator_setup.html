@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Installation · Smart Building</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_health.css' %}?v=1">
+</head>
+<body class="op-body font-sans">
+
+    {% include "building/includes/operator_nav.html" with nav_active="setup" %}
+
+    <main class="relative z-[1] w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-6 pb-16">
+
+        <header class="bld-page-head">
+            <div class="bld-page-head__title">
+                <h1>Installation & configuration</h1>
+                <p>Checklist pour activer le monitoring sur chaque bâtiment assigné.</p>
+            </div>
+            <div class="bld-page-head__actions">
+                <a class="btn-energy btn-energy--ghost" href="/admin/" target="_blank" rel="noopener">
+                    <i class="fa-solid fa-screwdriver-wrench"></i> Admin Django
+                </a>
+            </div>
+        </header>
+
+        {% if not setup_rows %}
+        <div class="glass-card p-8 text-center">
+            <p class="text-slate-500 m-0">Aucun bâtiment assigné. Contactez l'administrateur.</p>
+        </div>
+        {% else %}
+        <div class="grid gap-5">
+            {% for row in setup_rows %}
+            <article class="glass-card p-5 setup-card setup-card--{{ row.status }}">
+                <div class="setup-card__head">
+                    <h2>{{ row.building.name }}</h2>
+                    <span class="setup-badge setup-badge--{{ row.status }}">{{ row.status_label }}</span>
+                </div>
+                <ul class="setup-steps">
+                    {% for step in row.steps %}
+                    <li class="setup-step {% if step.done %}is-done{% endif %}">
+                        <i class="fa-solid {% if step.done %}fa-circle-check{% else %}fa-circle{% endif %}"></i>
+                        <div>
+                            <strong>{{ step.label }}</strong>
+                            <span>{{ step.detail }}</span>
+                        </div>
+                        {% if step.url and not step.done %}
+                        <a href="{{ step.url }}" class="setup-step__link">Configurer</a>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <div class="setup-card__foot">
+                    <a href="{{ row.health_url }}" class="op-btn op-btn--ghost text-xs">Santé</a>
+                    <a href="{{ row.report_url }}" class="op-btn op-btn--ghost text-xs">Rapport</a>
+                    <a href="{% url 'building:operator_floors' row.building.id %}" class="op-btn op-btn--primary text-xs">Ouvrir</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </main>
+    <script src="{% static 'js/operator_nav.js' %}?v=4"></script>
+</body>
+</html>

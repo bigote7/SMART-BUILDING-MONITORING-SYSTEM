@@ -11,6 +11,10 @@ from ai_engine.energy_service import get_energy_overview
 from alerts.models import Alert
 from alerts.overview import get_alerts_overview
 from ml_engine.trust_overview import get_trust_overview
+from sensors.models import Sensor
+
+from .client_dashboard_service import get_client_buildings_portfolio, get_client_dashboard_data
+from .health_service import get_building_health_overview
 
 from .models import Building, Floor, Room
 
@@ -25,14 +29,7 @@ def _ensure_fresh_live_data(force: bool = False):
         return {"ran": False, "error": True}
 
 
-def operator_required(view_func):
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("accounts:operator_login")
-        if request.user.role != "operator":
-            return redirect("accounts:operator_login")
-        return view_func(request, *args, **kwargs)
-    return wrapper
+from accounts.decorators import client_required, operator_required
 
 
 def _format_duration(seconds):
@@ -125,6 +122,31 @@ def _trust_counts_by_room(room_ids):
 def _building_health(open_alerts, rooms_at_risk, trust_counts=None):
     """Santé métier : alertes ouvertes + pièces à risque énergie."""
     return _alerts_energy_health(open_alerts, rooms_at_risk)
+
+
+def _operator_buildings_list(user):
+    return list(
+        Building.objects.filter(operators=user).distinct().order_by("name")
+    )
+
+
+def _resolve_building_selection(request, buildings):
+    """Retourne (selected_building_id, selected_building) depuis GET."""
+    building_ids = [b.id for b in buildings]
+    selected_building_id = request.GET.get("building_id")
+    selected_building = None
+    if selected_building_id:
+        try:
+            selected_building_id = int(selected_building_id)
+        except (TypeError, ValueError):
+            selected_building_id = None
+        if selected_building_id in building_ids:
+            selected_building = next(
+                (b for b in buildings if b.id == selected_building_id), None
+            )
+        else:
+            selected_building_id = None
+    return selected_building_id, selected_building
 
 
 @login_required
@@ -247,6 +269,8 @@ def operator_buildings(request):
                 "floors_url": f"/building/operator/buildings/{b.id}/floors/",
                 "energy_url": f"/building/operator/energy/?building_id={b.id}",
                 "trust_url": f"/building/operator/trust/?building_id={b.id}",
+                "health_url": f"/building/operator/health/?building_id={b.id}",
+                "report_url": f"/building/operator/report/?building_id={b.id}",
             }
         )
 
@@ -256,6 +280,16 @@ def operator_buildings(request):
         if buildings_count
         else 100
     )
+
+    priority_actions = []
+    if building_ids:
+        alerts_overview = get_alerts_overview(building_ids=building_ids)
+        for it in alerts_overview.get("items") or []:
+            if it.get("status") not in ("open", "live"):
+                continue
+            priority_actions.append(it)
+            if len(priority_actions) >= 3:
+                break
 
     timeline = [
         {
@@ -296,6 +330,7 @@ def operator_buildings(request):
             "building_cards": building_cards,
             "dashboard": dashboard,
             "kpis": dashboard["kpis"],
+            "priority_actions": priority_actions,
         },
     )
 
@@ -934,5 +969,313 @@ def operator_rooms(request, floor_id):
             "room_cards": room_cards,
             "dashboard": dashboard,
             "kpis": dashboard["kpis"],
+        },
+    )
+
+
+@login_required
+@operator_required
+def operator_health(request):
+    buildings = _operator_buildings_list(request.user)
+    building_ids = [b.id for b in buildings]
+    selected_building_id, selected_building = _resolve_building_selection(
+        request, buildings
+    )
+
+    if not building_ids:
+        health = {
+            "overall_score": 100,
+            "level": "ok",
+            "level_label": "Bon état",
+            "dimensions": {},
+            "top_issues": [],
+            "kpis": {},
+            "energy_tip": None,
+        }
+    elif selected_building_id:
+        health = get_building_health_overview(building_id=selected_building_id)
+    else:
+        health = get_building_health_overview(building_ids=building_ids)
+
+    return render(
+        request,
+        "building/operator_health.html",
+        {
+            "buildings": buildings,
+            "selected_building": selected_building,
+            "selected_building_id": selected_building_id,
+            "health": health,
+        },
+    )
+
+
+@login_required
+@operator_required
+def operator_report(request):
+    from datetime import timedelta
+    from alerts.models import AlertIntervention
+
+    buildings = _operator_buildings_list(request.user)
+    building_ids = [b.id for b in buildings]
+    selected_building_id, selected_building = _resolve_building_selection(
+        request, buildings
+    )
+
+    days = request.GET.get("days", "7")
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 7
+    days = max(1, min(days, 90))
+    since = timezone.now() - timedelta(days=days)
+
+    client_view = request.GET.get("view") == "client"
+    if client_view and request.user.role == "client":
+        return redirect("building:client_report")
+
+    if not building_ids:
+        health = get_building_health_overview(building_ids=[])
+        alerts_overview = {"kpis": {}, "items": []}
+        interventions_count = 0
+    elif selected_building_id:
+        health = get_building_health_overview(building_id=selected_building_id)
+        alerts_overview = get_alerts_overview(building_id=selected_building_id)
+        interventions_qs = AlertIntervention.objects.filter(
+            resolved_at__gte=since,
+            alert__sensor__room__floor__building_id=selected_building_id,
+        )
+    else:
+        health = get_building_health_overview(building_ids=building_ids)
+        alerts_overview = get_alerts_overview(building_ids=building_ids)
+        interventions_qs = AlertIntervention.objects.filter(
+            resolved_at__gte=since,
+            alert__sensor__room__floor__building_id__in=building_ids,
+        )
+
+    interventions_count = interventions_qs.count() if building_ids else 0
+
+    template = (
+        "building/client_report.html"
+        if client_view
+        else "building/operator_report.html"
+    )
+
+    return render(
+        request,
+        template,
+        {
+            "buildings": buildings,
+            "selected_building": selected_building,
+            "selected_building_id": selected_building_id,
+            "health": health,
+            "alerts_overview": alerts_overview,
+            "days": days,
+            "since": since,
+            "interventions_count": interventions_count,
+            "client_view": client_view,
+            "generated_at": timezone.now(),
+        },
+    )
+
+
+@login_required
+@operator_required
+def operator_setup(request):
+    buildings = _operator_buildings_list(request.user)
+    rows = []
+
+    for b in buildings:
+        floors_count = b.floors.count()
+        rooms_count = Room.objects.filter(floor__building=b).count()
+        sensors_count = Sensor.objects.filter(
+            room__floor__building=b, status="active"
+        ).count()
+        operators_count = b.operators.filter(role="operator").count()
+        steps = [
+            {
+                "key": "building",
+                "label": "Bâtiment enregistré",
+                "done": True,
+                "detail": b.name,
+            },
+            {
+                "key": "floors",
+                "label": "Étages configurés",
+                "done": floors_count > 0,
+                "detail": f"{floors_count} étage(s)",
+                "url": reverse("building:operator_floors", args=[b.id]),
+            },
+            {
+                "key": "rooms",
+                "label": "Pièces instrumentées",
+                "done": rooms_count > 0,
+                "detail": f"{rooms_count} pièce(s)",
+                "url": (
+                    reverse("building:operator_floors", args=[b.id])
+                    if floors_count
+                    else None
+                ),
+            },
+            {
+                "key": "sensors",
+                "label": "Capteurs actifs",
+                "done": sensors_count > 0,
+                "detail": f"{sensors_count} capteur(s)",
+                "url": "/admin/sensors/sensor/",
+            },
+            {
+                "key": "operators",
+                "label": "Opérateur assigné",
+                "done": operators_count > 0,
+                "detail": f"{operators_count} opérateur(s)",
+                "url": "/admin/building/building/{}/change/".format(b.id),
+            },
+        ]
+        all_done = all(s["done"] for s in steps)
+        rows.append(
+            {
+                "building": b,
+                "steps": steps,
+                "status": "active" if all_done else "setup",
+                "status_label": (
+                    "Monitoring actif" if all_done else "Configuration en cours"
+                ),
+                "health_url": f"/building/operator/health/?building_id={b.id}",
+                "report_url": f"/building/operator/report/?building_id={b.id}",
+            }
+        )
+
+    return render(
+        request,
+        "building/operator_setup.html",
+        {"buildings": buildings, "setup_rows": rows},
+    )
+
+
+def _client_buildings_list(user):
+    return list(
+        Building.objects.filter(clients=user).distinct().order_by("name")
+    )
+
+
+@login_required
+@client_required
+def client_dashboard(request):
+    """Dashboard client — vue décisionnelle pour responsable de bureau."""
+    buildings = _client_buildings_list(request.user)
+    selected_building_id, selected_building = _resolve_building_selection(
+        request, buildings
+    )
+
+    period_days = request.GET.get("days", "7")
+    try:
+        period_days = int(period_days)
+    except (TypeError, ValueError):
+        period_days = 7
+    period_days = max(1, min(period_days, 90))
+
+    dashboard = None
+    portfolio = get_client_buildings_portfolio(buildings) if buildings else []
+    if selected_building_id:
+        dashboard = get_client_dashboard_data(
+            selected_building_id,
+            period_days=period_days,
+            building=selected_building,
+        )
+    elif not buildings:
+        dashboard = {
+            "ui_state": "empty",
+            "has_data": False,
+            "health": {"score": None, "label": "—", "summary": ""},
+        }
+
+    if buildings and not selected_building_id:
+        selected_building = buildings[0]
+        selected_building_id = selected_building.id
+        dashboard = get_client_dashboard_data(
+            selected_building_id,
+            period_days=period_days,
+            building=selected_building,
+        )
+
+    report_url = (
+        reverse("building:client_report")
+        + f"?building_id={selected_building_id}&days={period_days}"
+        if selected_building_id
+        else reverse("building:client_report") + f"?days={period_days}"
+    )
+
+    return render(
+        request,
+        "building/client_dashboard.html",
+        {
+            "buildings": buildings,
+            "selected_building": selected_building,
+            "selected_building_id": selected_building_id,
+            "dashboard": dashboard,
+            "portfolio": portfolio,
+            "period_days": period_days,
+            "report_url": report_url,
+            "client_user": request.user,
+        },
+    )
+
+
+@login_required
+@client_required
+def client_report(request):
+    from datetime import timedelta
+    from alerts.models import AlertIntervention
+
+    buildings = _client_buildings_list(request.user)
+    building_ids = [b.id for b in buildings]
+    selected_building_id, selected_building = _resolve_building_selection(
+        request, buildings
+    )
+
+    days = request.GET.get("days", "7")
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 7
+    days = max(1, min(days, 90))
+    since = timezone.now() - timedelta(days=days)
+
+    if not building_ids:
+        health = get_building_health_overview(building_ids=[])
+        alerts_overview = {"kpis": {}, "items": []}
+        interventions_count = 0
+    elif selected_building_id:
+        health = get_building_health_overview(building_id=selected_building_id)
+        alerts_overview = get_alerts_overview(building_id=selected_building_id)
+        interventions_qs = AlertIntervention.objects.filter(
+            resolved_at__gte=since,
+            alert__sensor__room__floor__building_id=selected_building_id,
+        )
+    else:
+        selected_building = buildings[0]
+        selected_building_id = selected_building.id
+        health = get_building_health_overview(building_id=selected_building_id)
+        alerts_overview = get_alerts_overview(building_id=selected_building_id)
+        interventions_qs = AlertIntervention.objects.filter(
+            resolved_at__gte=since,
+            alert__sensor__room__floor__building_id=selected_building_id,
+        )
+
+    interventions_count = interventions_qs.count() if building_ids else 0
+
+    return render(
+        request,
+        "building/client_report.html",
+        {
+            "buildings": buildings,
+            "selected_building": selected_building,
+            "selected_building_id": selected_building_id,
+            "health": health,
+            "alerts_overview": alerts_overview,
+            "days": days,
+            "since": since,
+            "interventions_count": interventions_count,
+            "generated_at": timezone.now(),
         },
     )

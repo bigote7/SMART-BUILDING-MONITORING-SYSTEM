@@ -8,7 +8,7 @@ from .models import Building, Floor, Room
 class BuildingAdmin(admin.ModelAdmin):
 
     list_display = ('name', 'created_by')
-    filter_horizontal = ('operators',)
+    filter_horizontal = ('operators', 'clients')
 
     def save_model(self, request, obj, form, change):
         if not obj.pk:

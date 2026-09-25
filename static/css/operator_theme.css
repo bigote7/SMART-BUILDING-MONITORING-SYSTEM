@@ -33,6 +33,14 @@
     --success: #059669;
     --success-soft: #ecfdf5;
 
+    /* Statuts opérateur (OK / Surveillance / Critique) */
+    --status-ok: #10b981;
+    --status-ok-soft: #ecfdf5;
+    --status-warn: #f59e0b;
+    --status-warn-soft: #fffbeb;
+    --status-danger: #ef4444;
+    --status-danger-soft: #fef2f2;
+
     /* Texte */
     --text: #0f172a;
     --text-soft: #334155;

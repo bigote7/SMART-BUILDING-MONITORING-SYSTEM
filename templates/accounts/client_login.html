@@ -1,0 +1,82 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Espace responsable · Smart Building</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <style>
+        .login-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+        .login-card {
+            width: 100%; max-width: 400px; padding: 32px 28px; border-radius: 20px;
+            background: rgba(255,255,255,0.92); border: 1px solid rgba(15,23,42,0.08);
+            box-shadow: 0 20px 44px rgba(30,64,175,0.13);
+        }
+        .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+        .login-brand__icon {
+            width: 48px; height: 48px; border-radius: 14px;
+            display: grid; place-items: center; background: #ecfdf5; color: #059669; font-size: 1.25rem;
+        }
+        .login-brand h1 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+        .login-brand p { margin: 2px 0 0; font-size: 0.8rem; color: #64748b; }
+        .login-field { margin-bottom: 14px; }
+        .login-field label { display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 6px; }
+        .login-field input {
+            width: 100%; padding: 10px 12px; border-radius: 10px;
+            border: 1px solid #e2e8f0; font-size: 0.95rem; box-sizing: border-box;
+        }
+        .login-submit {
+            width: 100%; padding: 12px; margin-top: 8px; border: none; border-radius: 12px;
+            background: linear-gradient(135deg, #059669, #047857); color: #fff;
+            font-weight: 800; font-size: 0.95rem; cursor: pointer;
+        }
+        .login-error {
+            padding: 10px 12px; margin-bottom: 14px; border-radius: 10px;
+            background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.85rem;
+        }
+        .login-footer { margin-top: 20px; text-align: center; font-size: 0.8rem; color: #64748b; }
+        .login-footer a { color: #2563eb; font-weight: 700; text-decoration: none; }
+    </style>
+</head>
+<body class="op-body login-page">
+    <div class="login-card">
+        <div class="login-brand">
+            <span class="login-brand__icon" aria-hidden="true"><i class="fa-solid fa-user-tie"></i></span>
+            <div>
+                <h1>Espace responsable</h1>
+                <p>Vue simplifiée de votre bureau</p>
+            </div>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="login-error">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="login-field">
+                <label for="username">Nom d'utilisateur</label>
+                <input type="text" id="username" name="username" required autocomplete="username">
+            </div>
+            <div class="login-field">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="login-submit">Se connecter</button>
+        </form>
+
+        <p class="login-footer">
+            Opérateur technique ?
+            <a href="{% url 'accounts:operator_login' %}">Connexion opérateur</a>
+        </p>
+    </div>
+</body>
+</html>

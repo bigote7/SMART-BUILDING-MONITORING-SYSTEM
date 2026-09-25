@@ -65,8 +65,9 @@
                 <div>
                     <h1>Fiabilité des capteurs</h1>
                     <p>
-                        Un capteur non fiable fausse les mesures : les alertes automatiques
-                        et la détection de gaspillage sont mises en pause sur la pièce concernée.
+                        Est-ce que les capteurs envoient des données fiables ?
+                        Un capteur non fiable fausse les mesures : alertes et énergie peuvent être ignorées sur la pièce.
+                        <a href="{% if selected_building_id %}{% url 'building:operator_health' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_health' %}{% endif %}">Voir la santé du bâtiment</a>.
                     </p>
                 </div>
                 <div class="op-head__actions">

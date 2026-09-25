@@ -42,7 +42,7 @@
   function statusLabel(status) {
     if (status === "critical") return "Critique";
     if (status === "watch") return "Surveillance";
-    return "Healthy";
+    return "OK";
   }
 
   function animateCount(el, target) {

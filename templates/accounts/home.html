@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Building</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <style>
+        body { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+        .portal { max-width: 520px; width: 100%; }
+        .portal h1 { text-align: center; margin: 0 0 8px; font-size: 1.5rem; }
+        .portal p { text-align: center; color: #64748b; margin: 0 0 28px; font-size: 0.9rem; }
+        .portal-cards { display: grid; gap: 14px; }
+        .portal-card {
+            display: flex; align-items: center; gap: 16px;
+            padding: 20px 22px; border-radius: 16px;
+            background: rgba(255,255,255,0.92); border: 1px solid #e2e8f0;
+            text-decoration: none; color: #0f172a;
+            transition: box-shadow 0.15s ease, transform 0.15s ease;
+        }
+        .portal-card:hover { box-shadow: 0 10px 26px rgba(15,23,42,0.08); transform: translateY(-1px); }
+        .portal-card__icon {
+            width: 48px; height: 48px; border-radius: 14px;
+            display: grid; place-items: center; font-size: 1.2rem; flex-shrink: 0;
+        }
+        .portal-card--op .portal-card__icon { background: #eff6ff; color: #2563eb; }
+        .portal-card--client .portal-card__icon { background: #ecfdf5; color: #059669; }
+        .portal-card strong { display: block; font-size: 1rem; }
+        .portal-card span { font-size: 0.82rem; color: #64748b; }
+        .portal-admin { text-align: center; margin-top: 20px; font-size: 0.8rem; color: #64748b; }
+        .portal-admin a { color: #2563eb; font-weight: 700; text-decoration: none; }
+    </style>
+</head>
+<body class="op-body">
+    <div class="portal">
+        <h1>Smart Building</h1>
+        <p>Choisissez votre espace de connexion</p>
+        <div class="portal-cards">
+            <a class="portal-card portal-card--op" href="{% url 'accounts:operator_login' %}">
+                <span class="portal-card__icon"><i class="fa-solid fa-user-gear"></i></span>
+                <div>
+                    <strong>Espace opérateur</strong>
+                    <span>Supervision technique, alertes, capteurs</span>
+                </div>
+            </a>
+            <a class="portal-card portal-card--client" href="{% url 'accounts:client_login' %}">
+                <span class="portal-card__icon"><i class="fa-solid fa-user-tie"></i></span>
+                <div>
+                    <strong>Espace responsable</strong>
+                    <span>État du bureau, synthèse simple</span>
+                </div>
+            </a>
+        </div>
+        <p class="portal-admin">Administrateur ? <a href="/admin/">Admin Django</a></p>
+    </div>
+</body>
+</html>

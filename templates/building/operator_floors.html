@@ -40,6 +40,9 @@
                     <span class="is-current">{{ building.name }} · Étages</span>
                 </nav>
                 <div class="op-context__actions">
+                    <a class="op-context__btn" href="{% url 'building:operator_health' %}?building_id={{ building.id }}">
+                        <i class="fa-solid fa-heart-pulse"></i> Santé
+                    </a>
                     <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_energy' %}?building_id={{ building.id }}">
                         <i class="fa-solid fa-bolt"></i> Énergie
                     </a>

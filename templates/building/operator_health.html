@@ -1,0 +1,250 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santé du bâtiment · Smart Building</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_health.css' %}?v=2">
+</head>
+<body class="op-body health-body font-sans">
+
+    {% include "building/includes/operator_nav.html" with nav_active="health" nav_building_id=selected_building_id %}
+
+    <section class="op-context" aria-label="Contexte de navigation">
+        <div class="op-context__inner">
+            <nav class="op-context__path" aria-label="Fil d'Ariane">
+                <a href="{% url 'building:operator_buildings' %}">Bâtiments</a>
+                <span class="op-context__sep" aria-hidden="true">›</span>
+                <span class="is-current">Santé{% if selected_building %} · {{ selected_building.name }}{% endif %}</span>
+            </nav>
+            <div class="op-context__actions">
+                <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">
+                    <i class="fa-solid fa-bolt"></i> Énergie
+                </a>
+                <a class="op-context__btn" href="{% if selected_building_id %}{% url 'building:operator_trust' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_trust' %}{% endif %}">
+                    <i class="fa-solid fa-heart-pulse"></i> Fiabilité
+                </a>
+                {% if selected_building_id %}
+                <a class="op-context__btn op-context__btn--primary" href="{% url 'building:operator_report' %}?building_id={{ selected_building_id }}">
+                    <i class="fa-solid fa-file-lines"></i> Rapport
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <main class="health-main relative z-[1] w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-2 pb-16">
+
+        <header class="health-page-head">
+            <div class="health-page-head__text">
+                <h1>Santé du bâtiment</h1>
+                <p>Indice consolidé : confort, air, énergie, occupation et fiabilité des capteurs.</p>
+            </div>
+            <div class="health-page-head__actions">
+                <form method="get" class="op-picker health-picker">
+                    <label class="visually-hidden" for="building_id">Bâtiment</label>
+                    <i class="fa-solid fa-building" aria-hidden="true"></i>
+                    <select name="building_id" id="building_id" onchange="this.form.submit()">
+                        <option value="">Tous mes bâtiments</option>
+                        {% for building in buildings %}
+                        <option value="{{ building.id }}" {% if selected_building_id == building.id %}selected{% endif %}>{{ building.name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+        </header>
+
+        <!-- Hero score -->
+        <section class="health-hero glass-card health-hero--{{ health.level }}" aria-label="Score global">
+            <div class="health-hero__ring-wrap">
+                <div class="health-hero__ring" id="health-score-ring" data-score="{{ health.overall_score|default:0 }}">
+                    <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">
+                        <circle class="health-hero__ring-track" cx="74" cy="74" r="62" fill="none" stroke-width="11"/>
+                        <circle class="health-hero__ring-progress" cx="74" cy="74" r="62" fill="none" stroke-width="11" stroke-linecap="round"/>
+                    </svg>
+                    <div class="health-hero__ring-center">
+                        <span class="health-hero__value">{{ health.overall_score }}</span>
+                        <span class="health-hero__unit">/ 100</span>
+                    </div>
+                </div>
+                <span class="health-hero__badge health-hero__badge--{{ health.level }}">
+                    <i class="fa-solid fa-circle" style="font-size:0.45rem"></i>
+                    {{ health.level_label }}
+                </span>
+            </div>
+            <div class="health-hero__meta">
+                <p class="health-hero__eyebrow">Indice global{% if selected_building %} · {{ selected_building.name }}{% else %} · Tous les bâtiments{% endif %}</p>
+                <h2>{{ health.level_label }}</h2>
+                <p class="health-hero__desc">
+                    {% if health.level == 'ok' %}
+                    Le bâtiment présente un bon équilibre entre confort, qualité d'air et supervision des capteurs.
+                    {% elif health.level == 'watch' %}
+                    Des points de vigilance ont été détectés. Consultez les dimensions et les actions ci-dessous.
+                    {% else %}
+                    Des problèmes nécessitent une attention immédiate. Priorisez les alertes ouvertes.
+                    {% endif %}
+                </p>
+            </div>
+        </section>
+
+        <!-- KPI strip -->
+        <section class="health-kpi-strip" aria-label="Indicateurs clés">
+            <article class="health-kpi glass-card">
+                <span class="health-kpi__icon health-kpi__icon--alert"><i class="fa-solid fa-bell"></i></span>
+                <div>
+                    <span class="health-kpi__label">Alertes ouvertes</span>
+                    <strong class="health-kpi__value">{{ health.kpis.open_alerts|default:0 }}</strong>
+                </div>
+            </article>
+            <article class="health-kpi glass-card">
+                <span class="health-kpi__icon health-kpi__icon--energy"><i class="fa-solid fa-bolt"></i></span>
+                <div>
+                    <span class="health-kpi__label">Zones énergie à risque</span>
+                    <strong class="health-kpi__value">{{ health.kpis.rooms_at_risk|default:0 }}</strong>
+                </div>
+            </article>
+            <article class="health-kpi glass-card">
+                <span class="health-kpi__icon health-kpi__icon--resolved"><i class="fa-solid fa-circle-check"></i></span>
+                <div>
+                    <span class="health-kpi__label">Résolues (24 h)</span>
+                    <strong class="health-kpi__value">{{ health.kpis.resolved_24h|default:0 }}</strong>
+                </div>
+            </article>
+            <article class="health-kpi glass-card">
+                <span class="health-kpi__icon health-kpi__icon--mttr"><i class="fa-solid fa-clock"></i></span>
+                <div>
+                    <span class="health-kpi__label">MTTR 24 h</span>
+                    <strong class="health-kpi__value">{% if health.kpis.mttr_24h %}{{ health.kpis.mttr_24h }} min{% else %}—{% endif %}</strong>
+                </div>
+            </article>
+        </section>
+
+        <!-- Dimensions -->
+        <section class="health-section" aria-label="Dimensions de santé">
+            <div class="health-section__head">
+                <h2><i class="fa-solid fa-layer-group"></i> Dimensions</h2>
+                <p>Scores par axe de supervision (0–100)</p>
+            </div>
+            <div class="health-dimensions">
+                {% for key, dim in health.dimensions.items %}
+                <article class="health-dim glass-card health-dim--{% if dim.score >= 80 %}ok{% elif dim.score >= 55 %}watch{% else %}danger{% endif %}">
+                    <div class="health-dim__top">
+                        <span class="health-dim__icon"><i class="fa-solid {{ dim.icon }}"></i></span>
+                        <div class="health-dim__info">
+                            <h3>{{ dim.label }}</h3>
+                            <p>{{ dim.hint }}</p>
+                        </div>
+                        <div class="health-dim__score-wrap">
+                            <strong class="health-dim__score">{{ dim.score }}</strong>
+                            <small>%</small>
+                        </div>
+                    </div>
+                    <div class="health-bar">
+                        <span style="width:{{ dim.score }}%"></span>
+                    </div>
+                    <div class="health-dim__foot">
+                        {% if key == 'energy' %}
+                        <a href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">Voir l'énergie <i class="fa-solid fa-arrow-right"></i></a>
+                        {% elif key == 'sensors' %}
+                        <a href="{% if selected_building_id %}{% url 'building:operator_trust' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_trust' %}{% endif %}">Voir la fiabilité <i class="fa-solid fa-arrow-right"></i></a>
+                        {% else %}
+                        <a href="{% if selected_building_id %}{% url 'building:operator_alerts' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_alerts' %}{% endif %}">Voir les alertes <i class="fa-solid fa-arrow-right"></i></a>
+                        {% endif %}
+                    </div>
+                </article>
+                {% empty %}
+                <div class="health-empty glass-card">
+                    <i class="fa-solid fa-building-circle-xmark"></i>
+                    <p>Aucun bâtiment assigné à votre compte.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <div class="health-bottom-grid">
+            {% if health.top_issues %}
+            <section class="health-section glass-card health-issues-card" aria-label="Problèmes prioritaires">
+                <div class="health-section__head">
+                    <h2><i class="fa-solid fa-triangle-exclamation"></i> Problèmes à traiter</h2>
+                    <p>{{ health.top_issues|length }} point(s) prioritaire(s)</p>
+                </div>
+                <ul class="health-issues">
+                    {% for issue in health.top_issues %}
+                    <li class="health-issue health-issue--{{ issue.severity }}">
+                        <div class="health-issue__head">
+                            <span class="op-tag op-tag--{{ issue.severity }}">{{ issue.kind_label }}</span>
+                            <strong>{{ issue.room_name }}</strong>
+                        </div>
+                        <p>{{ issue.message }}</p>
+                        {% if issue.room_url %}
+                        <a href="{{ issue.room_url }}" class="health-issue__link">
+                            Voir la pièce <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </a>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <a href="{% if selected_building_id %}{% url 'building:operator_alerts' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_alerts' %}{% endif %}" class="health-issues-card__all">
+                    Toutes les alertes <i class="fa-solid fa-arrow-right"></i>
+                </a>
+            </section>
+            {% else %}
+            <section class="health-section glass-card health-ok-card" aria-label="État">
+                <div class="health-ok-card__icon"><i class="fa-solid fa-circle-check"></i></div>
+                <h2>Aucun problème prioritaire</h2>
+                <p>Toutes les dimensions sont sous contrôle. Continuez la supervision régulière.</p>
+            </section>
+            {% endif %}
+
+            <aside class="health-aside">
+                {% if health.energy_tip %}
+                <section class="op-decision is-warn health-tip">
+                    <span class="op-decision__icon"><i class="fa-solid fa-lightbulb"></i></span>
+                    <div>
+                        <strong>Opportunité énergétique</strong>
+                        <p>{{ health.energy_tip }}</p>
+                        <a href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}" class="health-tip__link">
+                            Ouvrir la page Énergie <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+                </section>
+                {% endif %}
+
+                <section class="glass-card health-quicklinks">
+                    <h3>Accès rapide</h3>
+                    <nav class="health-quicklinks__nav">
+                        <a href="{% if selected_building_id %}{% url 'building:operator_alerts' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_alerts' %}{% endif %}">
+                            <i class="fa-solid fa-bell"></i> Alertes
+                        </a>
+                        <a href="{% if selected_building_id %}{% url 'building:operator_energy' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_energy' %}{% endif %}">
+                            <i class="fa-solid fa-bolt"></i> Énergie
+                        </a>
+                        <a href="{% if selected_building_id %}{% url 'building:operator_trust' %}?building_id={{ selected_building_id }}{% else %}{% url 'building:operator_trust' %}{% endif %}">
+                            <i class="fa-solid fa-heart-pulse"></i> Fiabilité capteurs
+                        </a>
+                        {% if selected_building_id %}
+                        <a href="{% url 'building:operator_floors' selected_building_id %}">
+                            <i class="fa-solid fa-layer-group"></i> Étages & pièces
+                        </a>
+                        <a href="{% url 'building:operator_report' %}?building_id={{ selected_building_id }}">
+                            <i class="fa-solid fa-file-lines"></i> Rapport PDF
+                        </a>
+                        {% endif %}
+                    </nav>
+                </section>
+            </aside>
+        </div>
+
+    </main>
+    <script src="{% static 'js/operator_nav.js' %}?v=4"></script>
+    <script src="{% static 'js/operator_health.js' %}?v=1"></script>
+</body>
+</html>

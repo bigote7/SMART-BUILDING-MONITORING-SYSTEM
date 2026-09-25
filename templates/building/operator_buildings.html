@@ -26,8 +26,9 @@
 
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
-    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=4">
-    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_health.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'css/operator_buildings.css' %}?v=2">
 </head>
 <body class="op-body font-sans">
@@ -50,11 +51,8 @@
                 <button type="button" id="btn-refresh" class="btn-energy btn-energy--ghost">
                     <i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser
                 </button>
-                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_energy' %}">
-                    <i class="fa-solid fa-bolt" aria-hidden="true"></i> Vue énergie
-                </a>
-                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_trust' %}">
-                    <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Fiabilité
+                <a class="btn-energy btn-energy--ghost" href="{% url 'building:operator_health' %}">
+                    <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Santé
                 </a>
                 <button type="button" id="btn-export" class="btn-energy btn-energy--primary">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV
@@ -98,15 +96,52 @@
 
             <article class="glass-card p-5">
                 <div class="flex items-start justify-between gap-3 mb-3">
-                    <span class="kpi-premium__label">Santé globale</span>
+                    <span class="kpi-premium__label">Indice bâtiment</span>
                     <span class="w-10 h-10 rounded-xl grid place-items-center text-white text-base shrink-0" style="background:linear-gradient(135deg,#10b981,#047857)">
                         <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
                     </span>
                 </div>
                 <p class="text-[28px] leading-none font-extrabold tracking-tight m-0 tabular-nums {% if kpis.health >= 80 %}text-emerald-600{% elif kpis.health >= 50 %}text-amber-600{% else %}text-rose-600{% endif %}">{{ kpis.health|default:100 }}%</p>
-                <p class="text-xs text-slate-400 mt-2 m-0">Indice métier consolidé</p>
+                <p class="text-xs text-slate-400 mt-2 m-0">Confort, air, énergie et alertes</p>
             </article>
         </section>
+
+        {% if kpis.buildings == 0 %}
+        <section class="glass-card p-10 text-center mb-6" aria-label="Aucun bâtiment">
+            <span class="w-14 h-14 mx-auto mb-4 rounded-full grid place-items-center bg-slate-100 text-slate-400 text-2xl">
+                <i class="fa-solid fa-building-circle-xmark" aria-hidden="true"></i>
+            </span>
+            <h2 class="text-lg font-extrabold m-0">Aucun bâtiment assigné</h2>
+            <p class="text-sm text-slate-500 mt-2 m-0 max-w-md mx-auto">
+                Demandez à l'administrateur de vous affecter un bâtiment, ou configurez l'installation depuis Setup.
+            </p>
+            <a class="btn-energy btn-energy--primary mt-4 inline-flex" href="{% url 'building:operator_setup' %}">
+                <i class="fa-solid fa-screwdriver-wrench"></i> Installation
+            </a>
+        </section>
+        {% endif %}
+
+        {% if priority_actions %}
+        <section class="glass-card p-5 mb-6" aria-label="À faire maintenant">
+            <h2 class="text-base font-extrabold m-0 mb-3">
+                <i class="fa-solid fa-list-check text-blue-600"></i> À faire maintenant
+            </h2>
+            <ul class="health-issues m-0">
+                {% for action in priority_actions %}
+                <li>
+                    <span class="op-tag op-tag--{{ action.severity }}">{{ action.kind_label }}</span>
+                    <strong>{{ action.room_name }}</strong> — {{ action.message }}
+                    {% if action.room_url %}
+                    <a href="{{ action.room_url }}">Voir la pièce</a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            <a href="{% url 'building:operator_alerts' %}" class="text-xs font-extrabold text-slate-600 no-underline mt-3 inline-block">
+                Toutes les alertes <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </a>
+        </section>
+        {% endif %}
 
         <section class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6" aria-label="Points d'attention">
             <div class="op-decision {% if kpis.open_alerts > 0 %}is-danger{% else %}is-ok{% endif %} flex items-center justify-between gap-3 p-4">
@@ -188,6 +223,6 @@
     {{ dashboard|json_script:"buildings-dashboard-data" }}
 
     <script src="{% static 'js/operator_nav.js' %}?v=4"></script>
-    <script src="{% static 'js/operator_buildings.js' %}?v=11"></script>
+    <script src="{% static 'js/operator_buildings.js' %}?v=12"></script>
 </body>
 </html>

@@ -22,6 +22,14 @@ class Building(models.Model):
         blank=True
     )
 
+    # Responsables de bureau (vue client)
+    clients = models.ManyToManyField(
+        User,
+        related_name="client_buildings",
+        limit_choices_to={'role': 'client'},
+        blank=True
+    )
+
     def __str__(self):
         return self.name
 

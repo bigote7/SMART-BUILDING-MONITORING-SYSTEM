@@ -68,6 +68,40 @@ def recommend_action(kind="other", trust_status=None, category=None, agent_name=
     return "Vérifier la pièce et traiter l’alerte si le problème est confirmé."
 
 
+def impact_message(kind="other", category=None, severity=None, agent_name=None):
+    """Impact occupant / exploitation — phrase courte pour l'opérateur."""
+    kind = (kind or "other").lower()
+    cat = (category or "").lower()
+    sev = (severity or "medium").lower()
+
+    if kind == "trust" or cat == "trust":
+        return "Les alertes et l'énergie sur cette zone peuvent être faussées ou absentes."
+
+    if kind in ("energy_detected", "energy_forecast") or cat == "energy":
+        if sev == "high":
+            return "Confort réduit et surconsommation probable si aucune action."
+        return "Risque de gaspillage énergétique ou de confort insuffisant."
+
+    if kind == "occupancy" or cat == "security":
+        return "Sécurité ou usage de l'espace potentiellement anormal."
+
+    if kind == "air" or cat == "air_quality":
+        return "Confort et concentration des occupants peuvent être dégradés."
+
+    if kind == "comfort" or cat == "comfort":
+        return "Conditions thermiques ou hygrométriques inconfortables."
+
+    if kind == "lighting" or cat == "lighting":
+        return "Éclairage inadapté (surchauffe ou insuffisant pour l'activité)."
+
+    if kind == "water" or cat == "water":
+        return "Risque de dégât ou de consommation d'eau anormale."
+
+    if sev == "high":
+        return "Situation prioritaire à traiter rapidement."
+    return "Surveiller la pièce et confirmer sur le terrain si besoin."
+
+
 def ui_kind_from_alert(category="", agent_name=""):
     """Catégorie d'affichage à partir d'une alerte métier."""
     agent = agent_name or ""

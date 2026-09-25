@@ -11,6 +11,7 @@ from .models import Alert
 from .recommendations import (
     KIND_ICONS,
     KIND_LABELS,
+    impact_message,
     recommend_action,
     ui_kind_from_alert,
 )
@@ -34,6 +35,12 @@ def _base_item(**kwargs):
         category=kwargs.get("category"),
         agent_name=kwargs.get("agent_name"),
     )
+    impact = kwargs.get("impact") or impact_message(
+        kind=kind,
+        category=kwargs.get("category"),
+        severity=kwargs.get("severity"),
+        agent_name=kwargs.get("agent_name"),
+    )
     building_id = kwargs.get("building_id")
     return {
         "id": kwargs.get("id"),
@@ -50,6 +57,7 @@ def _base_item(**kwargs):
         ),
         "message": kwargs.get("message") or "",
         "recommendation": rec,
+        "impact": impact,
         "created_at": kwargs.get("created_at"),
         "building_id": building_id,
         "building_name": kwargs.get("building_name") or "—",

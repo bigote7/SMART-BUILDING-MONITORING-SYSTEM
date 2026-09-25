@@ -1,0 +1,524 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ selected_building.name|default:"Mon bureau" }} · Smart Building</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/client_dashboard.css' %}?v=2">
+</head>
+<body class="cd-app">
+
+<div class="cd-overlay" id="cd-overlay" aria-hidden="true"></div>
+
+<div class="cd-layout">
+    <aside class="cd-sidebar" id="cd-sidebar" aria-label="Navigation client">
+        <div class="cd-sidebar__brand">
+            <strong>Smart Building</strong>
+            <small>Monitoring · Espace client</small>
+        </div>
+        <nav class="cd-nav">
+            <div class="cd-nav__label">Menu</div>
+            <a href="#section-overview" class="cd-nav__link is-active"><i class="fa-solid fa-chart-pie"></i> Vue d'ensemble</a>
+            <a href="#section-buildings" class="cd-nav__link"><i class="fa-solid fa-building"></i> Mes bâtiments</a>
+            <a href="#section-spaces" class="cd-nav__link"><i class="fa-solid fa-door-open"></i> Mes espaces</a>
+            <a href="#section-occupation" class="cd-nav__link"><i class="fa-solid fa-users"></i> Occupation</a>
+            <a href="#section-comfort" class="cd-nav__link"><i class="fa-solid fa-temperature-half"></i> Confort</a>
+            <a href="#section-air" class="cd-nav__link"><i class="fa-solid fa-wind"></i> Qualité de l'air</a>
+            <a href="#section-energy" class="cd-nav__link"><i class="fa-solid fa-bolt"></i> Énergie</a>
+            <a href="#section-alerts" class="cd-nav__link"><i class="fa-solid fa-bell"></i> Alertes</a>
+            <a href="#section-sensors" class="cd-nav__link"><i class="fa-solid fa-microchip"></i> Capteurs</a>
+            <a href="#section-reports" class="cd-nav__link"><i class="fa-solid fa-file-lines"></i> Rapports</a>
+            <div class="cd-nav__label">Système</div>
+            <a href="{% url 'accounts:client_logout' %}" class="cd-nav__link"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</a>
+        </nav>
+        <div class="cd-sidebar__foot">
+            <div class="cd-user">
+                <span class="cd-user__avatar">{{ client_user.username|slice:":1"|upper }}</span>
+                <div class="cd-user__meta">
+                    <strong>{{ client_user.get_full_name|default:client_user.username }}</strong>
+                    <small>Responsable de bureau</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="cd-main">
+        <header class="cd-topbar">
+            <div class="cd-topbar__left">
+                <button type="button" class="cd-menu-btn" id="cd-menu-btn" aria-label="Menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <span class="cd-topbar__title">Smart Building Monitoring</span>
+            </div>
+            <div class="cd-topbar__right">
+                {% if dashboard and dashboard.has_data %}
+                <span class="cd-live"><span class="cd-live__dot"></span> Live</span>
+                <span class="cd-meta-text">Màj {{ dashboard.header.last_update_label }}</span>
+                {% endif %}
+                <button type="button" class="cd-btn cd-btn--ghost text-xs" id="cd-refresh-btn" title="Actualiser">
+                    <i class="fa-solid fa-rotate-right"></i> Actualiser
+                </button>
+                <a href="{{ report_url }}" class="cd-btn cd-btn--ghost text-xs">Rapport</a>
+                <a href="{% url 'accounts:client_logout' %}" class="cd-btn cd-btn--ghost text-xs">Déconnexion</a>
+            </div>
+        </header>
+
+        <div class="cd-content">
+
+            {% if not buildings %}
+            <div class="cd-empty">
+                <h2>Aucun bâtiment assigné</h2>
+                <p>Contactez votre administrateur pour accéder à la supervision de votre bureau.</p>
+            </div>
+            {% elif dashboard %}
+
+            <!-- Mes bâtiments / sélection -->
+            <section class="cd-section" id="section-buildings">
+                <h2 class="cd-section__title"><i class="fa-solid fa-building"></i> Mes bâtiments</h2>
+
+                {% if portfolio|length > 1 %}
+                <div class="cd-portfolio">
+                    {% for item in portfolio %}
+                    <a href="?building_id={{ item.id }}&days={{ period_days }}"
+                       class="cd-portfolio-card {% if selected_building_id == item.id %}is-selected{% endif %}">
+                        <div class="cd-portfolio-card__head">
+                            <strong>{{ item.name }}</strong>
+                            <span class="cd-status {% if item.status_level == 'watch' %}is-watch{% elif item.status_level == 'danger' %}is-danger{% endif %}">
+                                {{ item.status_label }}
+                            </span>
+                        </div>
+                        <p class="cd-portfolio-card__addr">{{ item.address|truncatechars:60 }}</p>
+                        <div class="cd-portfolio-card__stats">
+                            <span><i class="fa-solid fa-heart-pulse"></i> {{ item.health_score }}/100</span>
+                            <span><i class="fa-solid fa-bell"></i> {{ item.open_alerts }} alerte(s)</span>
+                            <span><i class="fa-solid fa-door-open"></i> {{ item.rooms_count }} pièce(s)</span>
+                        </div>
+                        <div class="cd-portfolio-card__live">
+                            <span>{% if item.temperature %}{{ item.temperature }} °C{% else %}—{% endif %}</span>
+                            <span>{% if item.co2 %}{{ item.co2 }} ppm{% else %}—{% endif %}</span>
+                            <span>{% if item.occupancy_pct != None %}{{ item.occupancy_pct }} % occ.{% else %}—{% endif %}</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <header class="cd-building-head">
+                    <h1>{{ selected_building.name }}</h1>
+                    <p class="cd-building-head__sub">{{ dashboard.building_meta.address|default:"Smart Building Monitoring" }}</p>
+                    <div class="cd-building-head__meta">
+                        <span class="cd-status {% if dashboard.header.status_level == 'watch' %}is-watch{% elif dashboard.header.status_level == 'danger' %}is-danger{% endif %}">
+                            <i class="fa-solid fa-circle" style="font-size:0.55rem"></i>
+                            {{ dashboard.header.status_label }}
+                        </span>
+                        <span class="cd-meta-text">{{ dashboard.building_meta.floors_count }} étage(s) · {{ dashboard.building_meta.rooms_count }} pièce(s) · {{ dashboard.building_meta.sensors_count }} capteur(s)</span>
+                        <span class="cd-meta-text">Dernière synchro : {{ dashboard.header.last_update_label }}</span>
+                        {% if buildings|length > 1 %}
+                        <form method="get" style="display:inline;">
+                            <input type="hidden" name="days" value="{{ period_days }}">
+                            <select name="building_id" class="cd-select" onchange="this.form.submit()">
+                                {% for b in buildings %}
+                                <option value="{{ b.id }}" {% if selected_building_id == b.id %}selected{% endif %}>{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                        {% endif %}
+                        <form method="get" style="display:inline;">
+                            {% if selected_building_id %}<input type="hidden" name="building_id" value="{{ selected_building_id }}">{% endif %}
+                            <select name="days" class="cd-select" onchange="this.form.submit()">
+                                <option value="1" {% if period_days == 1 %}selected{% endif %}>Aujourd'hui</option>
+                                <option value="7" {% if period_days == 7 %}selected{% endif %}>7 derniers jours</option>
+                                <option value="30" {% if period_days == 30 %}selected{% endif %}>30 derniers jours</option>
+                            </select>
+                        </form>
+                    </div>
+                </header>
+            </section>
+
+            {% if dashboard.ui_state == 'empty' %}
+            <div class="cd-empty">
+                <h2>Données de supervision en cours</h2>
+                <p>Aucune mesure capteur disponible pour ce bâtiment pour le moment.</p>
+            </div>
+            {% else %}
+
+            <!-- Vue d'ensemble -->
+            <section class="cd-section" id="section-overview">
+                <div class="cd-health-hero">
+                    <div class="cd-health-ring" id="cd-health-ring" data-score="{{ dashboard.health.score|default:0 }}">
+                        <svg width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
+                            <circle cx="70" cy="70" r="58" fill="none" stroke="#e8edf3" stroke-width="10"/>
+                            <circle class="cd-ring-progress" cx="70" cy="70" r="58" fill="none" stroke="#2563eb" stroke-width="10" stroke-linecap="round"/>
+                        </svg>
+                        <div class="cd-health-ring__center">
+                            <span class="cd-health-ring__score">{{ dashboard.health.score }}</span>
+                            <span class="cd-health-ring__max">/ 100</span>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="cd-kpi__title" style="margin-bottom:6px;">Santé du bâtiment</p>
+                        <h2>{{ dashboard.health.label }} · {{ dashboard.health.status_label }}</h2>
+                        <p>{{ dashboard.health.summary }}</p>
+                    </div>
+                </div>
+
+                {% if dashboard.health.dimensions %}
+                <div class="cd-dim-grid">
+                    {% for dim in dashboard.health.dimensions %}
+                    <article class="cd-dim-card">
+                        <div class="cd-dim-card__head">
+                            <span class="cd-kpi__icon"><i class="fa-solid {{ dim.icon }}"></i></span>
+                            <div>
+                                <strong>{{ dim.label }}</strong>
+                                <small>{{ dim.hint }}</small>
+                            </div>
+                            <span class="cd-dim-card__score">{{ dim.score }}%</span>
+                        </div>
+                        <div class="cd-dim-bar"><span style="width:{{ dim.score }}%"></span></div>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="cd-kpi-grid">
+                    {% for kpi in dashboard.kpi_cards %}
+                    <article class="cd-kpi">
+                        <div class="cd-kpi__head">
+                            <span class="cd-kpi__icon"><i class="fa-solid {{ kpi.icon }}"></i></span>
+                            <span class="cd-kpi__score">{{ kpi.score }}</span>
+                        </div>
+                        <p class="cd-kpi__title">{{ kpi.title }}</p>
+                        <p class="cd-kpi__status">{{ kpi.status_label }}</p>
+                        <div class="cd-kpi__metrics">
+                            {% for m in kpi.metrics %}
+                            <div class="cd-kpi__metric">
+                                <span>{{ m.label }}{% if m.status %} · {{ m.status }}{% endif %}</span>
+                                <strong>{{ m.value }}</strong>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+
+                <h2 class="cd-section__title"><i class="fa-solid fa-list-check"></i> Actions prioritaires</h2>
+                {% if dashboard.action_cards %}
+                <div class="cd-actions">
+                    {% for action in dashboard.action_cards %}
+                    <article class="cd-action {% if action.priority == 'high' %}is-high{% else %}is-medium{% endif %}">
+                        <div class="cd-action__priority">{{ action.priority_label }}</div>
+                        <h3>{{ action.title }}</h3>
+                        <div class="cd-action__room"><i class="fa-solid {{ action.icon }}"></i> {{ action.room_name }} · {{ action.type }}</div>
+                        <p>{{ action.description }}</p>
+                        <div class="cd-action__foot">
+                            <span>{{ action.time_label }}</span>
+                            <a href="{{ action.action_anchor }}" class="cd-btn cd-btn--ghost">{{ action.action_label }}</a>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="cd-card">
+                    <p style="margin:0;color:var(--cd-muted);"><i class="fa-solid fa-circle-check" style="color:var(--cd-success)"></i> Tout fonctionne normalement — aucune action urgente.</p>
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- Mes espaces -->
+            <section class="cd-section cd-card" id="section-spaces">
+                <h2 class="cd-section__title"><i class="fa-solid fa-door-open"></i> Mes espaces</h2>
+                {% if dashboard.rooms %}
+                <div class="cd-table-wrap">
+                    <table class="cd-table">
+                        <thead>
+                            <tr>
+                                <th>Pièce</th>
+                                <th>Étage</th>
+                                <th>Statut</th>
+                                <th>Temp.</th>
+                                <th>Humidité</th>
+                                <th>CO₂</th>
+                                <th>Occupation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for room in dashboard.rooms %}
+                            <tr>
+                                <td><strong>{{ room.name }}</strong><br><small class="cd-meta-text">{{ room.type }}</small></td>
+                                <td>{{ room.floor_label }}</td>
+                                <td>
+                                    <span class="cd-pill cd-pill--{{ room.status_level }}">{{ room.status_label }}</span>
+                                    {% if room.at_risk %}<span class="cd-pill cd-pill--danger" style="margin-left:4px;">Énergie</span>{% endif %}
+                                </td>
+                                <td>{% if room.temperature %}{{ room.temperature }} °C{% else %}—{% endif %}</td>
+                                <td>{% if room.humidity %}{{ room.humidity }} %{% else %}—{% endif %}</td>
+                                <td>{% if room.co2 %}{{ room.co2 }} ppm{% else %}—{% endif %}</td>
+                                <td>{{ room.occupied_label }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="cd-meta-text">Aucune pièce enregistrée sur ce bâtiment.</p>
+                {% endif %}
+            </section>
+
+            <!-- Occupation -->
+            <section class="cd-section cd-card" id="section-occupation">
+                <h2 class="cd-section__title"><i class="fa-solid fa-users"></i> Occupation du bâtiment</h2>
+                {% if dashboard.charts.occupancy.occupied_pct != None %}
+                <div class="cd-grid-2">
+                    <div class="cd-chart-wrap" style="height:220px;">
+                        <canvas id="cd-chart-occupancy"></canvas>
+                    </div>
+                    <div class="cd-live-grid">
+                        <div class="cd-live-tile">
+                            <small>Taux d'occupation</small>
+                            <strong>{{ dashboard.charts.occupancy.occupied_pct }} %</strong>
+                        </div>
+                        <div class="cd-live-tile">
+                            <small>Pièces occupées</small>
+                            <strong>{{ dashboard.charts.occupancy.occupied_rooms|default:"—" }}</strong>
+                        </div>
+                        <div class="cd-live-tile">
+                            <small>Pièces vides</small>
+                            <strong>{{ dashboard.charts.occupancy.empty_rooms|default:"—" }}</strong>
+                        </div>
+                        <div class="cd-live-tile">
+                            <small>Pièces suivies</small>
+                            <strong>{{ dashboard.charts.occupancy.total_motion_rooms|default:"—" }}</strong>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <p class="cd-meta-text">Données d'occupation non disponibles (capteurs de présence requis).</p>
+                {% endif %}
+            </section>
+
+            <!-- Confort -->
+            <section class="cd-section" id="section-comfort">
+                <h2 class="cd-section__title"><i class="fa-solid fa-temperature-half"></i> Confort</h2>
+                <div class="cd-card" style="margin-bottom:16px;">
+                    <div class="cd-live-grid">
+                        <div class="cd-live-tile">
+                            <small>Température moyenne</small>
+                            <strong>{% if dashboard.live.temperature %}{{ dashboard.live.temperature }} °C{% else %}N/A{% endif %}</strong>
+                        </div>
+                        <div class="cd-live-tile">
+                            <small>Humidité moyenne</small>
+                            <strong>{% if dashboard.live.humidity %}{{ dashboard.live.humidity }} %{% else %}N/A{% endif %}</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="cd-grid-2">
+                    <section class="cd-card">
+                        <h3 class="cd-subtitle">Température — période sélectionnée</h3>
+                        <div class="cd-chart-tabs">
+                            <button type="button" class="cd-chart-tab {% if period_days <= 1 %}is-active{% endif %}" data-period="1">24 h</button>
+                            <button type="button" class="cd-chart-tab {% if period_days == 7 %}is-active{% endif %}" data-period="7">7 jours</button>
+                            <button type="button" class="cd-chart-tab {% if period_days == 30 %}is-active{% endif %}" data-period="30">30 jours</button>
+                        </div>
+                        {% if dashboard.charts.temperature.values %}
+                        <div class="cd-chart-wrap">
+                            <canvas id="cd-chart-temperature"></canvas>
+                        </div>
+                        <p class="cd-meta-text" style="margin-top:10px;">Zone confort : {{ dashboard.charts.temperature.comfort_min }}–{{ dashboard.charts.temperature.comfort_max }} °C</p>
+                        {% else %}
+                        <p class="cd-meta-text">Aucune donnée de température sur cette période.</p>
+                        {% endif %}
+                    </section>
+                    <section class="cd-card">
+                        <h3 class="cd-subtitle">Humidité — période sélectionnée</h3>
+                        {% if dashboard.charts.humidity.values %}
+                        <div class="cd-chart-wrap">
+                            <canvas id="cd-chart-humidity"></canvas>
+                        </div>
+                        <p class="cd-meta-text" style="margin-top:10px;">Zone confort : {{ dashboard.charts.humidity.comfort_min }}–{{ dashboard.charts.humidity.comfort_max }} %</p>
+                        {% else %}
+                        <p class="cd-meta-text">Aucune donnée d'humidité sur cette période.</p>
+                        {% endif %}
+                    </section>
+                </div>
+            </section>
+
+            <!-- Qualité de l'air -->
+            <section class="cd-section cd-card" id="section-air">
+                <h2 class="cd-section__title"><i class="fa-solid fa-wind"></i> Qualité de l'air</h2>
+                <div class="cd-live-grid" style="margin-bottom:16px;">
+                    <div class="cd-live-tile">
+                        <small>CO₂ actuel</small>
+                        <strong>{% if dashboard.live.co2 %}{{ dashboard.live.co2 }} ppm{% else %}N/A{% endif %}</strong>
+                    </div>
+                    <div class="cd-live-tile">
+                        <small>Seuil recommandé</small>
+                        <strong>{{ dashboard.charts.co2.threshold_max }} ppm</strong>
+                    </div>
+                </div>
+                {% if dashboard.charts.co2.values %}
+                <div class="cd-chart-wrap">
+                    <canvas id="cd-chart-co2"></canvas>
+                </div>
+                {% else %}
+                <p class="cd-meta-text">Aucune donnée CO₂ sur cette période.</p>
+                {% endif %}
+            </section>
+
+            <!-- Énergie -->
+            <section class="cd-section cd-card" id="section-energy">
+                <h2 class="cd-section__title"><i class="fa-solid fa-bolt"></i> Analyse énergétique</h2>
+                <p style="margin:0 0 8px;font-size:1.5rem;font-weight:800;">{{ dashboard.energy_insights.score }} <span style="font-size:0.9rem;color:var(--cd-muted);">/ 100 · {{ dashboard.energy_insights.score_label }}</span></p>
+                <div class="cd-kpi__metrics" style="margin-bottom:14px;">
+                    <div class="cd-kpi__metric"><span>Pièces à risque</span><strong>{{ dashboard.energy_insights.rooms_at_risk }}</strong></div>
+                    <div class="cd-kpi__metric"><span>Opportunités HVAC</span><strong>{{ dashboard.energy_insights.optimization_count }}</strong></div>
+                </div>
+                {% if dashboard.energy_insights.message %}
+                <p style="font-size:0.88rem;color:var(--cd-muted);margin:0 0 14px;">{{ dashboard.energy_insights.message }}</p>
+                {% endif %}
+                {% if dashboard.energy_insights.rooms_at_risk_list %}
+                <h3 class="cd-subtitle">Pièces à optimiser</h3>
+                <div class="cd-table-wrap">
+                    <table class="cd-table">
+                        <thead>
+                            <tr>
+                                <th>Pièce</th>
+                                <th>Étage</th>
+                                <th>Température</th>
+                                <th>État</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for room in dashboard.energy_insights.rooms_at_risk_list %}
+                            <tr>
+                                <td><strong>{{ room.room_name }}</strong></td>
+                                <td>Étage {{ room.floor_number }}</td>
+                                <td>{% if room.temperature %}{{ room.temperature }} °C{% else %}—{% endif %}</td>
+                                <td><span class="cd-pill cd-pill--watch">Vide · temp. élevée</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- Alertes -->
+            <section class="cd-section cd-card" id="section-alerts">
+                <h2 class="cd-section__title"><i class="fa-solid fa-bell"></i> Alertes <span class="cd-badge">{{ dashboard.open_alerts_count }}</span></h2>
+                <div class="cd-alert-kpis">
+                    <span>{{ dashboard.alerts_kpis.open_total|default:0 }} ouverte(s)</span>
+                    <span>{{ dashboard.alerts_kpis.energy|default:0 }} énergie</span>
+                    <span>{{ dashboard.alerts_kpis.occupancy|default:0 }} occupation</span>
+                    <span>{{ dashboard.alerts_kpis.high|default:0 }} priorité haute</span>
+                </div>
+                {% if dashboard.alerts_list %}
+                <div class="cd-table-wrap">
+                    <table class="cd-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Message</th>
+                                <th>Pièce</th>
+                                <th>Priorité</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for alert in dashboard.alerts_list %}
+                            <tr>
+                                <td><i class="fa-solid {{ alert.kind_icon }}"></i> {{ alert.kind_label }}</td>
+                                <td>
+                                    <strong>{{ alert.message }}</strong>
+                                    {% if alert.recommendation %}<br><small class="cd-meta-text">{{ alert.recommendation }}</small>{% endif %}
+                                </td>
+                                <td>{{ alert.room_name }}<br><small class="cd-meta-text">{{ alert.floor_label }}</small></td>
+                                <td><span class="cd-pill cd-pill--{{ alert.severity }}">{{ alert.severity }}</span></td>
+                                <td>{{ alert.time_label }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="cd-meta-text"><i class="fa-solid fa-circle-check" style="color:var(--cd-success)"></i> Aucune alerte ouverte pour ce bâtiment.</p>
+                {% endif %}
+            </section>
+
+            <!-- Recommandations -->
+            <section class="cd-section cd-card">
+                <h2 class="cd-section__title"><i class="fa-solid fa-lightbulb"></i> Recommandations</h2>
+                {% for rec in dashboard.recommendations %}
+                <div style="padding:12px 0;border-bottom:1px solid var(--cd-border);">
+                    <strong style="font-size:0.9rem;"><i class="fa-solid {{ rec.icon }}"></i> {{ rec.title }}</strong>
+                    <p style="margin:6px 0 8px;font-size:0.85rem;color:var(--cd-muted);">{{ rec.body }}</p>
+                    <a href="{{ rec.action_anchor }}" class="cd-btn cd-btn--ghost" style="padding:6px 10px;font-size:0.78rem;">{{ rec.action_label }}</a>
+                </div>
+                {% empty %}
+                <p class="cd-meta-text">Aucune recommandation pour le moment.</p>
+                {% endfor %}
+            </section>
+
+            <!-- Capteurs -->
+            <section class="cd-section cd-card" id="section-sensors">
+                <h2 class="cd-section__title"><i class="fa-solid fa-heart-pulse"></i> Fiabilité des capteurs</h2>
+                <div class="cd-live-grid" style="margin-bottom:16px;">
+                    <div class="cd-live-tile"><small>En ligne</small><strong>{{ dashboard.sensor_health.online }}</strong></div>
+                    <div class="cd-live-tile"><small>À vérifier</small><strong>{{ dashboard.sensor_health.warning }}</strong></div>
+                    <div class="cd-live-tile"><small>Hors service</small><strong>{{ dashboard.sensor_health.offline }}</strong></div>
+                    <div class="cd-live-tile"><small>Fiabilité</small><strong>{{ dashboard.sensor_health.reliability_pct }} %</strong></div>
+                </div>
+                {% for group in dashboard.sensor_health.groups %}
+                <div class="cd-sensor-row">
+                    <span>{{ group.label }}</span>
+                    <strong>{{ group.online }}/{{ group.total }} en ligne</strong>
+                </div>
+                {% empty %}
+                <p class="cd-meta-text">Aucun capteur enregistré sur ce bâtiment.</p>
+                {% endfor %}
+            </section>
+
+            <!-- Activité + Rapport -->
+            <section class="cd-section cd-card">
+                <h2 class="cd-section__title"><i class="fa-solid fa-clock-rotate-left"></i> Activité récente</h2>
+                <ul class="cd-timeline">
+                    {% for item in dashboard.activity %}
+                    <li>
+                        <span class="cd-timeline__time">{{ item.time }}</span>
+                        <div class="cd-timeline__body">
+                            <strong>{{ item.title }}</strong>
+                            <span>{{ item.subtitle }}</span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <section class="cd-section cd-report-cta" id="section-reports">
+                <div>
+                    <h3>Rapport du bâtiment</h3>
+                    <p>Consultez la performance de votre bâtiment sur les {{ period_days }} derniers jours.</p>
+                </div>
+                <a href="{{ report_url }}" class="cd-btn cd-btn--primary">
+                    <i class="fa-solid fa-file-lines"></i> Ouvrir le rapport
+                </a>
+            </section>
+
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if dashboard and dashboard.charts %}
+{{ dashboard.charts|json_script:"client-charts-data" }}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/client_dashboard.js' %}?v=2"></script>
+</body>
+</html>

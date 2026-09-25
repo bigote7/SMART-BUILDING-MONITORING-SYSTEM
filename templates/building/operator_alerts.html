@@ -332,23 +332,36 @@
                         <span class="op-item__icon" aria-hidden="true"><i class="fa-solid {{ it.kind_icon }}"></i></span>
                         <div class="op-item__body">
                             <p class="op-item__title">
+                                <i class="fa-solid {{ it.kind_icon }}" aria-hidden="true"></i>
                                 {{ it.room_name }}
                                 <span class="op-tag op-tag--{{ it.severity }}">{{ it.kind_label }}</span>
                                 {% if it.status != 'open' %}
                                 <span class="op-tag {% if it.status == 'live' %}op-tag--live{% else %}op-tag--done{% endif %}">{{ it.status_label }}</span>
                                 {% endif %}
                             </p>
-                            <p class="op-item__cause">{{ it.message }}</p>
+                            <div class="op-alert-blocks">
+                                <p class="op-alert-block op-alert-block--problem">
+                                    <strong>Problème</strong>
+                                    <span>{{ it.message }}</span>
+                                </p>
+                                <p class="op-alert-block op-alert-block--impact">
+                                    <strong>Impact</strong>
+                                    <span>{{ it.impact }}</span>
+                                </p>
+                                <p class="op-alert-block op-alert-block--action">
+                                    <strong>Action recommandée</strong>
+                                    <span>{{ it.recommendation }}</span>
+                                </p>
+                            </div>
                             <p class="op-item__meta">
-                                <span><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> {{ it.recommendation }}</span>
-                                <span>{{ it.floor_label }}</span>
+                                <span>{{ it.floor_label }} · {{ it.building_name }}</span>
                                 {% if it.created_at %}<span>{{ it.created_at|date:"d M H:i" }}</span>{% endif %}
                             </p>
                         </div>
                         <div class="op-item__actions">
                             {% if it.room_id %}
                             <a class="op-btn op-btn--primary" href="{{ it.room_url }}">
-                                <i class="fa-solid fa-eye" aria-hidden="true"></i> Ouvrir
+                                <i class="fa-solid fa-eye" aria-hidden="true"></i> Voir la pièce
                             </a>
                             {% endif %}
                             {% if it.source == "alert" and it.status == "open" and it.alert_pk %}
@@ -357,9 +370,9 @@
                                 {% if selected_building_id %}
                                 <input type="hidden" name="building_id" value="{{ selected_building_id }}">
                                 {% endif %}
-                                <input type="text" name="note" placeholder="Note (optionnel)" class="form-control form-control-sm" style="margin-bottom:.4rem;font-size:.8rem;">
+                                <input type="text" name="note" placeholder="Note (optionnel)" class="form-control form-control-sm op-alert-note">
                                 <button type="submit" class="op-btn op-btn--ack">
-                                    <i class="fa-solid fa-check" aria-hidden="true"></i> J’ai pris en charge
+                                    <i class="fa-solid fa-check" aria-hidden="true"></i> Prendre en charge
                                 </button>
                             </form>
                             {% endif %}

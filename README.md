@@ -1,8 +1,12 @@
 # Smart Building Monitoring System
 
+**Auteur :** Labib Layachi  
+**École :** EMSI Rabat  
+**Cadre :** Projet de Fin d’Année (PFA)
+
 ## Description
 
-Smart Building Monitoring System est une plateforme web de supervision intelligente des bâtiments, développée avec Django dans le cadre d’un Projet de Fin d’Études.
+Smart Building Monitoring System est une plateforme web de supervision intelligente des bâtiments, développée avec Django dans le cadre d’un Projet de Fin d’Année (PFA).
 
 L’objectif du projet est de concevoir une solution data-driven capable de collecter des données issues de capteurs, de les normaliser, de les valider, de les stocker sous forme de séries temporelles, puis de les exploiter à travers une interface de supervision.
 
@@ -55,16 +59,31 @@ Les principaux objectifs sont :
 
 ### Supervision opérateur
 
-- Connexion opérateur
+- Connexion opérateur (`/accounts/login/`)
 - Affichage uniquement des bâtiments affectés
-- Consultation des étages
-- Consultation des salles
-- Affichage des capteurs d’une salle
-- Affichage des dernières valeurs reçues
-- Affichage de l’état du capteur
-- Affichage des alertes
-- Affichage des anomalies détectées
+- Consultation des étages, salles et capteurs
+- Pages transverses : Santé, Énergie, Fiabilité capteurs, Alertes, Rapport, Setup
+- Vue client simplifiée pour le responsable de bureau
 - Lancement du forecasting à la demande
+
+#### Pages opérateur (URLs)
+
+| Page | URL |
+|------|-----|
+| Connexion opérateur | `/accounts/login/` |
+| Connexion client | `/accounts/client/login/` |
+| Mes bâtiments | `/building/operator/buildings/` |
+| Santé du bâtiment | `/building/operator/health/?building_id=X` |
+| Énergie | `/building/operator/energy/?building_id=X` |
+| Fiabilité capteurs | `/building/operator/trust/?building_id=X` |
+| Alertes | `/building/operator/alerts/?building_id=X` |
+| Rapport | `/building/operator/report/?building_id=X&days=7` |
+| Installation | `/building/operator/setup/` |
+| Vue client | `/building/client/dashboard/` |
+| Rapport client | `/building/client/report/?building_id=X&days=7` |
+| Étages | `/building/operator/buildings/{id}/floors/` |
+| Pièces | `/building/operator/floors/{id}/rooms/` |
+| Détail pièce | `/dashbord/operator/rooms/{id}/` |
 
 ### Traitement des données
 

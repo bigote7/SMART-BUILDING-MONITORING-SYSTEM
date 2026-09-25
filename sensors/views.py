@@ -18,6 +18,8 @@ from ml_engine.occupancy_service import room_occupancy_summary
 from ml_engine.services import run_ml_forecasting_for_room_by_operator
 from ml_engine.trust_service import get_sensor_trust_payload
 
+from accounts.decorators import operator_required
+
 from .models import Sensor, SensorData
 
 TYPE_LABELS = {
@@ -62,15 +64,14 @@ def format_sensor_value(sensor_type, value, unit):
     return f"{float(value):.2f} {unit_label}".strip()
 
 
-def operator_required(view_func):
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("accounts:operator_login")
-        if request.user.role != "operator":
-            return redirect("accounts:operator_login")
-        return view_func(request, *args, **kwargs)
-
-    return wrapper
+def _latest_sensor_value(room, sensor_type):
+    sensor = room.sensors.filter(sensor_type=sensor_type, status="active").first()
+    if not sensor:
+        return None
+    latest = sensor.data.order_by("-timestamp").first()
+    if not latest:
+        return None
+    return latest.normalized_value
 
 
 def _trust_level_meta(status):
@@ -209,6 +210,12 @@ def operator_room_detail(request, room_id):
     ]
 
     temperature = get_latest_temperature(room)
+    co2 = _latest_sensor_value(room, "co2")
+    motion_value = _latest_sensor_value(room, "motion")
+    if motion_value is None:
+        motion_label = "—"
+    else:
+        motion_label = "Occupée" if int(float(motion_value)) == 1 else "Vide"
     empty_for_seconds = get_empty_for_seconds(room)
     energy_condition_active = should_raise_energy_alert(
         room, temp_value=temperature
@@ -341,6 +348,8 @@ def operator_room_detail(request, room_id):
             "alert_followup": alert_followup,
             "energy_condition_active": energy_condition_active,
             "temperature": temperature,
+            "co2": co2,
+            "motion_label": motion_label,
             "empty_for_label": empty_for_label,
             "occupancy": occupancy,
             "kpis": kpis,

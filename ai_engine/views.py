@@ -3,20 +3,11 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import redirect
 
+from accounts.decorators import operator_required
+
 from building.models import Building
 
 from .energy_service import get_energy_overview
-
-
-def operator_required(view_func):
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("accounts:operator_login")
-        if getattr(request.user, "role", None) != "operator":
-            return redirect("accounts:operator_login")
-        return view_func(request, *args, **kwargs)
-
-    return wrapper
 
 
 @login_required

@@ -1,0 +1,101 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapport · Smart Building</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/operator_shell.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/operator_nav.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'css/operator_theme.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/operator_health.css' %}?v=1">
+</head>
+<body class="op-body font-sans report-page">
+
+    {% include "building/includes/operator_nav.html" with nav_active="report" nav_building_id=selected_building_id %}
+
+    <main class="relative z-[1] w-full max-w-[900px] mx-auto px-4 sm:px-6 pt-6 pb-16 print-area">
+
+        <header class="bld-page-head no-print">
+            <div class="bld-page-head__title">
+                <h1>Rapport d'activité</h1>
+                <p>Synthèse sur {{ days }} jour(s){% if selected_building %} · {{ selected_building.name }}{% endif %}</p>
+            </div>
+            <div class="bld-page-head__actions">
+                <form method="get" class="flex flex-wrap gap-2 items-center">
+                    {% if selected_building_id %}<input type="hidden" name="building_id" value="{{ selected_building_id }}">{% endif %}
+                    <select name="days" class="form-select text-sm" onchange="this.form.submit()">
+                        <option value="7" {% if days == 7 %}selected{% endif %}>7 jours</option>
+                        <option value="30" {% if days == 30 %}selected{% endif %}>30 jours</option>
+                    </select>
+                </form>
+                <button type="button" class="btn-energy btn-energy--primary" onclick="window.print()">
+                    <i class="fa-solid fa-print"></i> Imprimer / PDF
+                </button>
+                <a class="btn-energy btn-energy--ghost" href="?{% if selected_building_id %}building_id={{ selected_building_id }}&{% endif %}days={{ days }}&view=client">
+                    Vue client
+                </a>
+            </div>
+        </header>
+
+        <article class="glass-card p-6 report-doc">
+            <header class="report-doc__head">
+                <h2>Smart Office Report</h2>
+                <p class="report-doc__meta">
+                    Bâtiment : {% if selected_building %}{{ selected_building.name }}{% else %}Tous mes bâtiments{% endif %}<br>
+                    Période : {{ since|date:"d/m/Y" }} — {{ generated_at|date:"d/m/Y" }}<br>
+                    Généré le {{ generated_at|date:"d/m/Y H:i" }}
+                </p>
+            </header>
+
+            <section class="report-score">
+                <p class="report-score__label">Health Score</p>
+                <p class="report-score__value">{{ health.overall_score }}/100 — {{ health.level_label }}</p>
+            </section>
+
+            <table class="report-table">
+                <tbody>
+                    {% for key, dim in health.dimensions.items %}
+                    <tr>
+                        <td>{{ dim.label }}</td>
+                        <td><strong>{{ dim.score }}/100</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <section class="report-section">
+                <h3>Alertes</h3>
+                <ul>
+                    <li>{{ alerts_overview.kpis.open_total|default:0 }} ouverte(s) actuellement</li>
+                    <li>{{ alerts_overview.kpis.alerts_24h|default:0 }} créée(s) sur 24 h</li>
+                    <li>{{ alerts_overview.kpis.resolved_24h|default:0 }} résolue(s) sur 24 h</li>
+                    <li>{{ interventions_count }} intervention(s) sur la période</li>
+                    {% if alerts_overview.kpis.mttr_7d %}<li>MTTR 7 j : {{ alerts_overview.kpis.mttr_7d }} min</li>{% endif %}
+                </ul>
+            </section>
+
+            {% if health.top_issues %}
+            <section class="report-section">
+                <h3>Actions prioritaires</h3>
+                <ol>
+                    {% for issue in health.top_issues %}
+                    <li>{{ issue.room_name }} — {{ issue.message }}</li>
+                    {% endfor %}
+                </ol>
+            </section>
+            {% endif %}
+
+            {% if health.energy_tip %}
+            <section class="report-section">
+                <h3>Recommandation énergie</h3>
+                <p>{{ health.energy_tip }}</p>
+            </section>
+            {% endif %}
+        </article>
+    </main>
+    <script src="{% static 'js/operator_nav.js' %}?v=4"></script>
+</body>
+</html>
