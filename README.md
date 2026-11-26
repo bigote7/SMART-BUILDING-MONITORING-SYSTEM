@@ -2,7 +2,8 @@
 
 **Auteur :** Labib Layachi  
 **École :** EMSI Rabat  
-**Cadre :** Projet de Fin d’Année (PFA)
+**Cadre :** Projet de Fin d’Année (PFA) / Stage Chez INTELCAP 
+
 
 ## Description
 
